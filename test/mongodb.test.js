@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import express from 'express';
+import mongoose from 'mongoose';
+import { createApp } from '../src/app.js';
+import { verifyPassword } from '../src/auth/passwords.js';
+import { createAccessToken } from '../src/auth/tokens.js';
+import { connectDatabase, disconnectDatabase, isDatabaseReady } from '../src/database.js';
+import { createRequireAuth, requireAdmin } from '../src/http/auth.js';
+import { handleError } from '../src/http/errors.js';
+import { Category, Favorite, Restaurant, Review, User, Wishlist } from '../src/models/index.js';
+
+const run = promisify(execFile);
+const seedScript = fileURLToPath(new URL('../scripts/seed.js', import.meta.url));
+const testUri = process.env.TEST_MONGODB_URI;
+
+test('integração da fundação com MongoDB', { skip: !testUri && 'Define TEST_MONGODB_URI.' }, async (t) => {
+  const database = `ratemyplate_test_${randomUUID().replaceAll('-', '')}`;
+  const uri = testUri.replace(/^(mongodb(?:\+srv)?:\/\/[^/?]+)(?:\/[^?]*)?/, `$1/${database}`);
+  t.after(async () => {
+    try {
+      if (isDatabaseReady() && mongoose.connection.name === database) {
+        await mongoose.connection.dropDatabase();
+      }
+    } finally {
+      await disconnectDatabase();
+    }
+  });
+  await connectDatabase(uri);
+  assert.equal(mongoose.connection.name, database);
+
+  const password = 'palavra-passe de teste';
+  const env = {
+    ...process.env,
+    MONGODB_URI: uri,
+    SEED_ADMIN_USERNAME: 'teste-admin',
+    SEED_ADMIN_NAME: 'Administrador de teste',
+    SEED_ADMIN_EMAIL: 'admin@example.test',
+    SEED_ADMIN_PASSWORD: password,
+  };
+  await Promise.all([
+    run(process.execPath, [seedScript], { env }),
+    run(process.execPath, [seedScript], { env: {
+      ...env, SEED_ADMIN_USERNAME: 'teste-admin-2', SEED_ADMIN_EMAIL: 'admin2@example.test',
+    } }),
+  ]);
+  const categories = await Category.find().sort('slug');
+  const admin = await User.findOne({ role: 'admin' }).select('+passwordHash').orFail();
+
+  await t.test('seed repetível, preserva categorias e guarda apenas o hash', async () => {
+    await Category.updateOne({ _id: categories[0]._id }, { name: 'Categoria alterada' });
+    await run(process.execPath, [seedScript], { env });
+    assert.equal(await Category.countDocuments(), 5);
+    assert.equal((await Category.findById(categories[0]._id)).name, 'Categoria alterada');
+    assert.equal(await User.countDocuments({ role: 'admin' }), 1);
+    assert.equal(await verifyPassword(password, admin.passwordHash), true);
+    assert.equal(admin.toJSON().passwordHash, undefined);
+    assert.equal((await User.findById(admin._id)).passwordHash, undefined);
+  });
+
+  const restaurantData = {
+    name: 'Café Teste',
+    address: 'Praça Um, 1',
+    city: 'Porto',
+    country: 'Portugal',
+    location: { type: 'Point', coordinates: [-8.611, 41.149] },
+    categories: [categories[0]._id],
+    createdBy: admin._id,
+  };
+  const restaurant = await Restaurant.create(restaurantData);
+
+  await t.test('preferências, referências e unicidade por nome e morada', async () => {
+    const user = new User({
+      username: 'preferencias', name: 'Teste de preferências', email: 'user@example.test',
+      passwordHash: admin.passwordHash,
+      preferences: { favoriteCuisine: categories[0]._id, leastFavoriteCuisine: categories[0]._id },
+    });
+    await assert.rejects(user.save(), { name: 'ValidationError' });
+    user.preferences.leastFavoriteCuisine = new mongoose.Types.ObjectId();
+    await assert.rejects(user.save(), { name: 'ValidationError' });
+    await assert.rejects(Restaurant.create({ ...restaurantData, name: 'Outro', categories: [new mongoose.Types.ObjectId()] }),
+      { name: 'ValidationError' });
+    await assert.rejects(Restaurant.create({ ...restaurantData, name: ' CAFE  teste ', address: 'Praca Um , 1' }),
+      { code: 11000 });
+
+    const indexes = await Restaurant.collection.indexes();
+    assert.ok(indexes.some((index) => index.key.location === '2dsphere'));
+  });
+
+  await t.test('visitas repetidas, preços decimais e listas independentes', async () => {
+    const entry = { restaurantId: restaurant._id, userId: admin._id };
+    const ratings = { food: 5, service: 4, atmosphere: 4, valueForMoney: 5, overall: 5 };
+    const review = await Review.create({ ...entry, ratings, visitDate: '2026-01-02T18:00:00Z', pricePerPerson: '18.50' });
+    await Review.create({ ...entry, ratings, visitDate: '2026-01-04T18:00:00Z' });
+    assert.equal(await Review.countDocuments(entry), 2);
+    assert.equal(review.toJSON().pricePerPerson, '18.50');
+    await assert.rejects(Review.create({ ...entry, ratings, visitDate: new Date(), pricePerPerson: '-0.01' }),
+      { name: 'ValidationError' });
+
+    await Favorite.create(entry);
+    await Wishlist.create(entry);
+    await assert.rejects(Favorite.create(entry), { code: 11000 });
+    assert.equal(await Wishlist.countDocuments(entry), 1);
+  });
+
+  await t.test('API ligada e permissões refletem alterações da conta', async (context) => {
+    const secret = 's'.repeat(32);
+    const token = createAccessToken(admin._id, secret);
+    const app = express();
+    app.get('/protegida', createRequireAuth(secret), requireAdmin, (_request, response) => response.sendStatus(204));
+    app.use(createApp());
+    app.use(handleError);
+
+    const server = app.listen(0, '127.0.0.1');
+    context.after(() => new Promise((resolve) => server.close(resolve)));
+    await once(server, 'listening');
+    const url = `http://127.0.0.1:${server.address().port}`;
+    const request = () => fetch(`${url}/protegida`, { headers: { Authorization: `Bearer ${token}` } });
+    assert.equal((await fetch(`${url}/api/v1/health`)).status, 200);
+    assert.equal((await request()).status, 204);
+
+    admin.role = 'user';
+    await admin.save();
+    assert.equal((await request()).status, 403);
+    await assert.rejects(Restaurant.create({ ...restaurantData, name: 'Outro restaurante' }), { name: 'ValidationError' });
+    restaurant.description = 'Estabelecimento já registado';
+    await restaurant.save();
+
+    admin.active = false;
+    await admin.save();
+    assert.equal((await request()).status, 401);
+  });
+});
