@@ -1,7 +1,10 @@
 import { Router } from 'express';
 import { isDatabaseReady } from '../database.js';
+import { createUploadsRouter } from '../uploads/routes.js';
+import { createRequireAuth } from './auth.js';
+import { HttpError } from './errors.js';
 
-export function createApiRouter() {
+export function createApiRouter({ jwtSecret, requireAuth, uploadsDir, maxFiles, maxFileSizeBytes } = {}) {
   const api = Router();
 
   api.get('/health', (_request, response) => {
@@ -11,6 +14,18 @@ export function createApiRouter() {
       database: ready ? 'connected' : 'disconnected',
     });
   });
+
+  const authMiddleware = requireAuth
+    ?? (jwtSecret ? createRequireAuth(jwtSecret) : (_request, _response, next) => {
+      next(new HttpError(500, 'INTERNAL_ERROR', 'Autenticação não configurada.'));
+    });
+
+  api.use(createUploadsRouter({
+    requireAuth: authMiddleware,
+    uploadsDir,
+    maxFiles,
+    maxFileSizeBytes,
+  }));
 
   return api;
 }
