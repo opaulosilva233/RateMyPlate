@@ -34,7 +34,7 @@ test('o token identifica o utilizador e exige a chave de assinatura', () => {
 });
 
 test('serve o frontend e responde com JSON no prefixo da API', async (t) => {
-  const server = createServer(createApp()).listen(0, '127.0.0.1');
+  const server = createServer(createApp({ jwtSecret: 's'.repeat(32) })).listen(0, '127.0.0.1');
   t.after(() => new Promise((resolve) => server.close(resolve)));
   await once(server, 'listening');
   const url = `http://127.0.0.1:${server.address().port}`;
@@ -53,4 +53,11 @@ test('serve o frontend e responde com JSON no prefixo da API', async (t) => {
   });
   assert.equal(invalid.status, 400);
   assert.equal((await invalid.json()).error.code, 'INVALID_REQUEST');
+  assert.equal((await fetch(`${url}/api/v1/auth/me`)).status, 401);
+  assert.equal((await fetch(`${url}/api/v1/auth/logout`, { method: 'POST' })).status, 401);
+  const incomplete = await fetch(`${url}/api/v1/auth/register`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+  });
+  assert.equal(incomplete.status, 422);
+  assert.ok((await incomplete.json()).error.fields.includes('password'));
 });

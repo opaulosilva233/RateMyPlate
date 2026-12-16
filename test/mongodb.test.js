@@ -52,6 +52,51 @@ test('integração da fundação com MongoDB', { skip: !testUri && 'Define TEST_
   const categories = await Category.find().sort('slug');
   const admin = await User.findOne({ role: 'admin' }).select('+passwordHash').orFail();
 
+  await t.test('registo, login, sessão e logout', async (context) => {
+    const server = createApp({ jwtSecret: 't'.repeat(32) }).listen(0, '127.0.0.1');
+    context.after(() => new Promise((resolve) => server.close(resolve)));
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${server.address().port}/api/v1`;
+    const post = (path, body) => fetch(`${base}/auth/${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const catalog = await fetch(`${base}/categories`);
+    assert.equal(catalog.status, 200);
+    assert.equal((await catalog.json()).length, 5);
+    const preferences = { favoriteCuisine: categories[0].id, leastFavoriteCuisine: categories[1].id };
+    const data = { name: 'Membro', username: 'membro', email: 'membro@example.test', password, preferences, role: 'admin' };
+    for (const leastFavoriteCuisine of [preferences.favoriteCuisine, new mongoose.Types.ObjectId().toString()]) {
+      const invalid = await post('register', { ...data, preferences: { ...preferences, leastFavoriteCuisine } });
+      assert.equal(invalid.status, 422);
+    }
+    const registered = await post('register', data);
+    assert.equal(registered.status, 201);
+    const user = await registered.json();
+    assert.equal(user.role, 'user');
+    assert.equal(user.passwordHash, undefined);
+    assert.equal(user.password, undefined);
+    assert.equal((await post('register', { ...data, username: 'outro' })).status, 409);
+    assert.equal((await post('register', { ...data, email: 'outro@example.test' })).status, 409);
+
+    const login = await post('login', { email: data.email.toUpperCase(), password });
+    assert.equal(login.status, 200);
+    const headers = { Authorization: `Bearer ${(await login.json()).token}` };
+    const me = await fetch(`${base}/auth/me`, { headers });
+    assert.equal(me.status, 200);
+    const profile = await me.json();
+    assert.equal(profile._id, user._id);
+    assert.equal(profile.passwordHash, undefined);
+    assert.equal((await fetch(`${base}/auth/logout`, { method: 'POST', headers })).status, 204);
+
+    const wrong = await post('login', { email: data.email, password: 'palavra-passe errada' });
+    assert.equal(wrong.status, 401);
+    await User.updateOne({ _id: user._id }, { active: false });
+    const inactive = await post('login', { email: data.email, password });
+    assert.equal(inactive.status, 401);
+    assert.deepEqual(await inactive.json(), await wrong.json());
+    assert.equal((await fetch(`${base}/auth/me`, { headers })).status, 401);
+  });
+
   await t.test('seed repetível, preserva categorias e guarda apenas o hash', async () => {
     await Category.updateOne({ _id: categories[0]._id }, { name: 'Categoria alterada' });
     await run(process.execPath, [seedScript], { env });

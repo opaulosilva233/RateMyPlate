@@ -1,8 +1,9 @@
 export class HttpError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, fields) {
     super(message);
     this.status = status;
     this.code = code;
+    this.fields = fields;
   }
 }
 
@@ -14,7 +15,9 @@ export function handleError(error, _request, response, next) {
   if (response.headersSent) return next(error);
 
   if (error instanceof HttpError) {
-    return response.status(error.status).json({ error: { code: error.code, message: error.message } });
+    return response.status(error.status).json({
+      error: { code: error.code, message: error.message, fields: error.fields },
+    });
   }
   if (error.type === 'entity.parse.failed' || error.name === 'CastError') {
     return response.status(400).json({ error: { code: 'INVALID_REQUEST', message: 'Pedido inválido.' } });

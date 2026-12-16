@@ -7,11 +7,40 @@
     <title>RateMyPlate</title>
     <link rel="stylesheet" href="/styles.css">
     <script type="module" src="/status.js"></script>
+    <script type="module" src="/auth.js"></script>
   </head>
   <body>
     <main>
       <h1>RateMyPlate</h1>
       <p class="description">Um espaço privado para guardar, avaliar e descobrir restaurantes entre amigos.</p>
+      <section id="account" hidden>
+        <h2>Olá, <span id="account-name"></span></h2>
+        <button id="logout" type="button">Sair</button>
+      </section>
+      <section id="guest">
+        <form id="login">
+          <h2>Entrar</h2>
+          <label>Email <input name="email" type="email" autocomplete="username" required></label>
+          <label>Palavra-passe <input name="password" type="password" autocomplete="current-password" required></label>
+          <button>Entrar</button>
+        </form>
+        <details>
+          <summary>Criar conta</summary>
+          <form id="register">
+            <label>Nome <input name="name" autocomplete="name" required></label>
+            <label>Nome de utilizador <input name="username" autocomplete="username" required></label>
+            <label>Email <input name="email" type="email" autocomplete="email" required></label>
+            <label>Palavra-passe (mínimo de 12 caracteres)
+              <input name="password" type="password" autocomplete="new-password" minlength="12" required>
+            </label>
+            <label>Cozinha favorita <select name="favoriteCuisine" required></select></label>
+            <label>Cozinha menos favorita <select name="leastFavoriteCuisine" required></select></label>
+            <button disabled>Registar</button>
+            <p id="categories-message" role="status"></p>
+          </form>
+        </details>
+      </section>
+      <p id="auth-message" role="status"></p>
       <p class="status" role="status" id="status">A verificar a ligação ao servidor…</p>
     </main>
   </body>

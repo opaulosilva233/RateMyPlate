@@ -19,7 +19,7 @@ async function start() {
     console.warn('A iniciar sem MongoDB; apenas funcionalidades sem persistência estarão disponíveis.');
   }
 
-  const server = createServer(createApp());
+  const server = createServer(createApp(config));
   server.listen(config.port, config.host);
   await once(server, 'listening');
   console.log(`RateMyPlate disponível em http://${config.host}:${config.port}`);
