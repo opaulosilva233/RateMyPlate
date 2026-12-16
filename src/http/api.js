@@ -1,7 +1,10 @@
 import { Router } from 'express';
+import { createCategoriesRouter } from '../categories/routes.js';
 import { isDatabaseReady } from '../database.js';
+import { createRequireAuth } from './auth.js';
+import { HttpError } from './errors.js';
 
-export function createApiRouter() {
+export function createApiRouter({ jwtSecret, requireAuth } = {}) {
   const api = Router();
 
   api.get('/health', (_request, response) => {
@@ -11,6 +14,13 @@ export function createApiRouter() {
       database: ready ? 'connected' : 'disconnected',
     });
   });
+
+  const authMiddleware = requireAuth
+    ?? (jwtSecret ? createRequireAuth(jwtSecret) : (_request, _response, next) => {
+      next(new HttpError(500, 'INTERNAL_ERROR', 'Autenticação não configurada.'));
+    });
+
+  api.use('/categories', createCategoriesRouter({ requireAuth: authMiddleware }));
 
   return api;
 }
