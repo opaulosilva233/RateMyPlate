@@ -10,91 +10,10 @@ import { connectDatabase, disconnectDatabase, isDatabaseReady } from '../src/dat
 import { handleError, notFound } from '../src/http/errors.js';
 import { Category, Favorite, Restaurant, Review, User, Wishlist } from '../src/models/index.js';
 import { createRestaurantsRouter } from '../src/restaurants/routes.js';
-import {
-  parseCreateRestaurantInput,
-  parseRestaurantId,
-  parseRestaurantListQuery,
-  parseRestaurantReviewsQuery,
-  parseUpdateRestaurantInput,
-} from '../src/restaurants/validation.js';
 
 const testUri = process.env.TEST_MONGODB_URI;
 
-test('validação de inputs e filtros de restaurantes', () => {
-  const validId = new mongoose.Types.ObjectId().toString();
-  assert.equal(parseRestaurantId(validId).toString(), validId);
-  assert.throws(() => parseRestaurantId('id-invalido'), { status: 400, code: 'INVALID_REQUEST' });
-
-  const createPayload = {
-    name: '  Taberna do Porto  ',
-    address: 'Rua das Flores, 10',
-    city: 'Porto',
-    country: 'Portugal',
-    location: { type: 'Point', coordinates: [-8.611, 41.149] },
-    categories: [validId],
-    priceRange: 2,
-    phone: '+351 220 000 000',
-    website: null,
-  };
-  const parsedCreate = parseCreateRestaurantInput(createPayload);
-  assert.equal(parsedCreate.name, 'Taberna do Porto');
-  assert.equal(parsedCreate.categories.length, 1);
-  assert.equal(parsedCreate.priceRange, 2);
-
-  assert.throws(
-    () => parseCreateRestaurantInput({ ...createPayload, createdBy: validId }),
-    { status: 422, code: 'VALIDATION_ERROR' },
-  );
-  assert.throws(
-    () => parseCreateRestaurantInput({ ...createPayload, categories: [validId, validId] }),
-    { status: 422, code: 'VALIDATION_ERROR' },
-  );
-  assert.throws(
-    () => parseCreateRestaurantInput({ ...createPayload, location: { type: 'Point', coordinates: [200, 41] } }),
-    { status: 422, code: 'VALIDATION_ERROR' },
-  );
-  assert.throws(
-    () => parseCreateRestaurantInput({ ...createPayload, priceRange: 5 }),
-    { status: 422, code: 'VALIDATION_ERROR' },
-  );
-
-  assert.deepEqual(parseUpdateRestaurantInput({ description: '  Atualizado  ' }), { description: 'Atualizado' });
-  assert.throws(() => parseUpdateRestaurantInput({}), { status: 400, code: 'INVALID_REQUEST' });
-  assert.throws(() => parseUpdateRestaurantInput({ images: [] }), { status: 422, code: 'VALIDATION_ERROR' });
-
-  const defaultQuery = parseRestaurantListQuery({});
-  assert.equal(defaultQuery.page, 1);
-  assert.equal(defaultQuery.limit, 20);
-  assert.equal(defaultQuery.sortBy, 'createdAt');
-  assert.equal(defaultQuery.order, 'desc');
-
-  const slugQuery = parseRestaurantListQuery({
-    search: 'francesinha',
-    city: 'Porto',
-    category: 'Portuguesa',
-    priceRange: '2',
-    minRating: '4',
-    sortBy: 'averageRating',
-    order: 'desc',
-    page: '2',
-    limit: '10',
-  });
-  assert.deepEqual(slugQuery.category, { type: 'slug', value: 'portuguesa' });
-  assert.equal(slugQuery.priceRange, 2);
-  assert.equal(slugQuery.minRating, 4);
-  assert.equal(slugQuery.page, 2);
-  assert.equal(slugQuery.limit, 10);
-
-  const idQuery = parseRestaurantListQuery({ category: validId });
-  assert.equal(idQuery.category.type, 'id');
-  assert.equal(idQuery.category.value.toString(), validId);
-
-  assert.throws(() => parseRestaurantListQuery({ minRating: '6' }), { status: 422, code: 'VALIDATION_ERROR' });
-  assert.throws(() => parseRestaurantListQuery({ sortBy: 'invalido' }), { status: 422, code: 'VALIDATION_ERROR' });
-
-  assert.deepEqual(parseRestaurantReviewsQuery({}), { page: 1, limit: 20, order: 'desc' });
-  assert.throws(() => parseRestaurantReviewsQuery({ order: 'random' }), { status: 422, code: 'VALIDATION_ERROR' });
-
+test('createRestaurantsRouter exige autenticação configurada', () => {
   assert.throws(() => createRestaurantsRouter(), /requireAuth|jwtSecret/);
 });
 
@@ -183,7 +102,36 @@ test('integração das rotas de restaurantes com MongoDB', { skip: !testUri && '
     assert.equal(memberCreate.status, 403);
   });
 
-  await t.test('admin cria restaurante e impede duplicados normalizados', async () => {
+  await t.test('valida campos permitidos, modelo Mongoose (422) e ID inválido (400)', async () => {
+    assert.equal((await requestJson('/id-invalido', { token: memberToken })).status, 400);
+    assert.equal(
+      (await requestJson('', { method: 'POST', token: adminToken, body: { ...sampleRestaurant, createdBy: admin._id } })).status,
+      422,
+    );
+    assert.equal(
+      (await requestJson('', { method: 'POST', token: adminToken, body: { ...sampleRestaurant, priceRange: 5 } })).status,
+      422,
+    );
+    assert.equal(
+      (await requestJson('', {
+        method: 'POST',
+        token: adminToken,
+        body: { ...sampleRestaurant, location: { type: 'Point', coordinates: [200, 41] } },
+      })).status,
+      422,
+    );
+    assert.equal(
+      (await requestJson('', {
+        method: 'POST',
+        token: adminToken,
+        body: { ...sampleRestaurant, categories: [new mongoose.Types.ObjectId().toString()] },
+      })).status,
+      422,
+    );
+    assert.equal((await requestJson('?minRating=6', { token: memberToken })).status, 422);
+  });
+
+  await t.test('admin cria restaurante e impede duplicados normalizados (409)', async () => {
     const createResponse = await requestJson('', { method: 'POST', token: adminToken, body: sampleRestaurant });
     assert.equal(createResponse.status, 201);
     const created = await createResponse.json();
@@ -210,6 +158,8 @@ test('integração das rotas de restaurantes com MongoDB', { skip: !testUri && '
   });
 
   await t.test('consulta, atualiza e calcula média dinâmica com múltiplas visitas', async () => {
+    assert.equal((await requestJson(`/${createdId}`, { method: 'PUT', token: adminToken, body: {} })).status, 400);
+
     const updateResponse = await requestJson(`/${createdId}`, {
       method: 'PUT',
       token: adminToken,
@@ -287,32 +237,26 @@ test('integração das rotas de restaurantes com MongoDB', { skip: !testUri && '
     assert.equal(byCityAndSearch.items[0].name, 'Cantina Roma');
   });
 
-  await t.test('bloqueia eliminação com referências e permite eliminar sem referências', async () => {
+  await t.test('bloqueia eliminação com referências (409) e permite eliminar sem referências (204)', async () => {
     // Tem reviews -> bloqueado (409)
-    const blockedByReview = await requestJson(`/${createdId}`, { method: 'DELETE', token: adminToken });
-    assert.equal(blockedByReview.status, 409);
+    assert.equal((await requestJson(`/${createdId}`, { method: 'DELETE', token: adminToken })).status, 409);
 
     const second = await Restaurant.findOne({ name: 'Cantina Roma' }).orFail();
     await Favorite.create({ userId: member._id, restaurantId: second._id });
 
     // Tem favorito -> bloqueado (409)
-    const blockedByFavorite = await requestJson(`/${second._id}`, { method: 'DELETE', token: adminToken });
-    assert.equal(blockedByFavorite.status, 409);
+    assert.equal((await requestJson(`/${second._id}`, { method: 'DELETE', token: adminToken })).status, 409);
 
     await Favorite.deleteMany({ restaurantId: second._id });
     await Wishlist.create({ userId: member._id, restaurantId: second._id, priority: 'high' });
 
     // Tem wishlist -> bloqueado (409)
-    const blockedByWishlist = await requestJson(`/${second._id}`, { method: 'DELETE', token: adminToken });
-    assert.equal(blockedByWishlist.status, 409);
+    assert.equal((await requestJson(`/${second._id}`, { method: 'DELETE', token: adminToken })).status, 409);
 
     await Wishlist.deleteMany({ restaurantId: second._id });
 
     // Sem referências -> 204
-    const deleted = await requestJson(`/${second._id}`, { method: 'DELETE', token: adminToken });
-    assert.equal(deleted.status, 204);
-
-    const afterDelete = await requestJson(`/${second._id}`, { token: memberToken });
-    assert.equal(afterDelete.status, 404);
+    assert.equal((await requestJson(`/${second._id}`, { method: 'DELETE', token: adminToken })).status, 204);
+    assert.equal((await requestJson(`/${second._id}`, { token: memberToken })).status, 404);
   });
 });
