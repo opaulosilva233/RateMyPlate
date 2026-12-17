@@ -7,58 +7,16 @@ import mongoose from 'mongoose';
 import { createApp } from '../src/app.js';
 import { hashPassword } from '../src/auth/passwords.js';
 import { createAccessToken } from '../src/auth/tokens.js';
+import { normalizeSlug } from '../src/categories/controller.js';
 import { createCategoriesRouter } from '../src/categories/routes.js';
-import {
-  normalizeSlug,
-  parseCategoryId,
-  parseCreateCategoryInput,
-  parseUpdateCategoryInput,
-} from '../src/categories/validation.js';
 import { connectDatabase, disconnectDatabase, isDatabaseReady } from '../src/database.js';
 import { Category, Restaurant, User } from '../src/models/index.js';
 
 const testUri = process.env.TEST_MONGODB_URI;
 
-test('validação de inputs e normalização de slug de categorias', () => {
-  const validId = new mongoose.Types.ObjectId().toString();
-  assert.equal(parseCategoryId(validId).toString(), validId);
-  assert.throws(() => parseCategoryId('id-invalido'), { status: 400, code: 'INVALID_REQUEST' });
-
+test('normalização de slug e configuração do router de categorias', () => {
   assert.equal(normalizeSlug('Cozinha Árabe & Libanesa!'), 'cozinha-arabe-libanesa');
-
-  const autoSlug = parseCreateCategoryInput({
-    name: '  Comida Japonesa  ',
-    description: '  Sushi e ramen  ',
-  });
-  assert.deepEqual(autoSlug, {
-    name: 'Comida Japonesa',
-    slug: 'comida-japonesa',
-    description: 'Sushi e ramen',
-  });
-
-  const explicitSlug = parseCreateCategoryInput({
-    name: 'Tailandesa',
-    slug: '  Thai Food  ',
-    icon: null,
-  });
-  assert.deepEqual(explicitSlug, {
-    name: 'Tailandesa',
-    slug: 'thai-food',
-    icon: null,
-  });
-
-  assert.throws(() => parseCreateCategoryInput({ name: '   ' }), { status: 422, code: 'VALIDATION_ERROR' });
-  assert.throws(() => parseCreateCategoryInput({ name: 'Teste', slug: '!!!' }), { status: 422, code: 'VALIDATION_ERROR' });
-  assert.throws(() => parseCreateCategoryInput({ name: 'Teste', extra: true }), { status: 422, code: 'VALIDATION_ERROR' });
-  assert.throws(() => parseCreateCategoryInput(null), { status: 400, code: 'INVALID_REQUEST' });
-
-  assert.deepEqual(parseUpdateCategoryInput({ slug: 'Nova Cozinha', icon: 'utensils' }), {
-    slug: 'nova-cozinha',
-    icon: 'utensils',
-  });
-  assert.throws(() => parseUpdateCategoryInput({}), { status: 400, code: 'INVALID_REQUEST' });
-  assert.throws(() => parseUpdateCategoryInput({ createdAt: new Date() }), { status: 422, code: 'VALIDATION_ERROR' });
-
+  assert.equal(normalizeSlug('  Comida Japonesa  '), 'comida-japonesa');
   assert.throws(() => createCategoriesRouter(), /requireAuth|jwtSecret/);
 });
 
@@ -151,7 +109,11 @@ test('integração das rotas /api/v1/categories com MongoDB', { skip: !testUri &
     assert.equal((await requestJson(`/${mexicana._id}`, { method: 'DELETE', token: memberToken })).status, 403);
   });
 
-  await t.test('admin cria e atualiza categoria com validação de slug único (409)', async () => {
+  await t.test('admin cria e atualiza categoria com validações e slug único (409)', async () => {
+    assert.equal((await requestJson('', { method: 'POST', token: adminToken, body: { name: '   ' } })).status, 422);
+    assert.equal((await requestJson('', { method: 'POST', token: adminToken, body: { name: 'Teste', slug: '!!!' } })).status, 422);
+    assert.equal((await requestJson('', { method: 'POST', token: adminToken, body: { name: 'Teste', extra: true } })).status, 422);
+
     const createResponse = await requestJson('', {
       method: 'POST',
       token: adminToken,
@@ -169,6 +131,8 @@ test('integração das rotas /api/v1/categories com MongoDB', { skip: !testUri &
       body: { name: 'Outra', slug: 'Cozinha Japonesa' },
     });
     assert.equal(duplicateCreate.status, 409);
+
+    assert.equal((await requestJson(`/${createdId}`, { method: 'PUT', token: adminToken, body: {} })).status, 400);
 
     const updateResponse = await requestJson(`/${createdId}`, {
       method: 'PUT',
