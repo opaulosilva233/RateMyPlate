@@ -4,7 +4,7 @@ import { createUploadsRouter } from '../uploads/routes.js';
 import { createRequireAuth } from './auth.js';
 import { HttpError } from './errors.js';
 
-export function createApiRouter({ jwtSecret, requireAuth, uploadsDir, maxFiles, maxFileSizeBytes } = {}) {
+export function createApiRouter({ jwtSecret, requireAuth, maxFiles, maxFileSizeBytes } = {}) {
   const api = Router();
 
   api.get('/health', (_request, response) => {
@@ -22,7 +22,6 @@ export function createApiRouter({ jwtSecret, requireAuth, uploadsDir, maxFiles, 
 
   api.use(createUploadsRouter({
     requireAuth: authMiddleware,
-    uploadsDir,
     maxFiles,
     maxFileSizeBytes,
   }));

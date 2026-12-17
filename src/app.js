@@ -11,6 +11,7 @@ export function createApp(config = {}) {
   app.disable('x-powered-by');
 
   const uploadsDirectory = config.uploadsDir ?? getDefaultUploadsDir();
+  app.locals.uploadsDir = uploadsDirectory;
 
   app.use('/api/v1', express.json({ limit: '100kb' }), createApiRouter(config), notFound);
   app.use('/uploads', express.static(uploadsDirectory, { dotfiles: 'deny', index: false }));

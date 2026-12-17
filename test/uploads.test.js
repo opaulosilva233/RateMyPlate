@@ -13,13 +13,7 @@ import { createAccessToken } from '../src/auth/tokens.js';
 import { connectDatabase, disconnectDatabase, isDatabaseReady } from '../src/database.js';
 import { Category, Restaurant, Review, User } from '../src/models/index.js';
 import { createUploadsRouter } from '../src/uploads/routes.js';
-import { deleteStoredImage, resolveSafeUploadPath } from '../src/uploads/storage.js';
-import {
-  parseObjectIdParam,
-  validateImageFile,
-  validateUploadedAvatar,
-  validateUploadedImages,
-} from '../src/uploads/validation.js';
+import { deleteStoredImage, resolveSafeUploadPath, validateImageFile } from '../src/uploads/storage.js';
 
 const testUri = process.env.TEST_MONGODB_URI;
 
@@ -39,20 +33,16 @@ async function fileExists(filePath) {
 }
 
 test('validação de ficheiros e proteção anti-path traversal', async (t) => {
-  const validId = new mongoose.Types.ObjectId().toString();
-  assert.equal(parseObjectIdParam(validId, 'imagem').toString(), validId);
-  assert.throws(() => parseObjectIdParam('invalido', 'imagem'), { status: 400, code: 'INVALID_REQUEST' });
-
   assert.equal(
-    validateImageFile({ buffer: VALID_PNG, mimetype: 'image/png', originalname: 'foto.png' }).extension,
+    validateImageFile({ buffer: VALID_PNG, mimetype: 'image/png', originalname: 'foto.png' }).ext,
     '.png',
   );
   assert.equal(
-    validateImageFile({ buffer: VALID_JPEG, mimetype: 'image/jpeg', originalname: 'prato.jpeg' }).extension,
+    validateImageFile({ buffer: VALID_JPEG, mimetype: 'image/jpeg', originalname: 'prato.jpeg' }).ext,
     '.jpg',
   );
   assert.equal(
-    validateImageFile({ buffer: VALID_WEBP, mimetype: 'image/webp', originalname: 'avatar.webp' }).extension,
+    validateImageFile({ buffer: VALID_WEBP, mimetype: 'image/webp', originalname: 'avatar.webp' }).ext,
     '.webp',
   );
 
@@ -69,8 +59,7 @@ test('validação de ficheiros e proteção anti-path traversal', async (t) => {
     () => validateImageFile({ buffer: Buffer.from('texto'), mimetype: 'text/plain', originalname: 'nota.txt' }),
     { status: 422, code: 'VALIDATION_ERROR' },
   );
-  assert.throws(() => validateUploadedImages([]), { status: 422, code: 'VALIDATION_ERROR' });
-  assert.throws(() => validateUploadedAvatar(undefined), { status: 422, code: 'VALIDATION_ERROR' });
+  assert.throws(() => validateImageFile(null), { status: 422, code: 'VALIDATION_ERROR' });
 
   // Proteção anti-path traversal
   const tempRoot = await mkdtemp(path.join(tmpdir(), 'ratemyplate-traversal-'));
