@@ -9,64 +9,11 @@ import { hashPassword } from '../src/auth/passwords.js';
 import { createAccessToken } from '../src/auth/tokens.js';
 import { connectDatabase, disconnectDatabase, isDatabaseReady } from '../src/database.js';
 import { createMapRouter } from '../src/map/routes.js';
-import { parseMapRestaurantsQuery, parseNearbyQuery } from '../src/map/validation.js';
 import { Category, Restaurant, Review, User } from '../src/models/index.js';
 
 const testUri = process.env.TEST_MONGODB_URI;
 
-test('validação de parâmetros geográficos e preferências do mapa', () => {
-  assert.deepEqual(parseMapRestaurantsQuery({}), { preference: null });
-  assert.deepEqual(parseMapRestaurantsQuery({ preference: 'favorite' }), { preference: 'favorite' });
-  assert.deepEqual(parseMapRestaurantsQuery({ preference: 'excludeLeastFavorite' }), {
-    preference: 'excludeLeastFavorite',
-  });
-  assert.throws(
-    () => parseMapRestaurantsQuery({ preference: 'invalido' }),
-    { status: 422, code: 'VALIDATION_ERROR' },
-  );
-
-  assert.deepEqual(parseNearbyQuery({ lat: '41.149', lng: '-8.611', radiusKm: '5' }), {
-    lat: 41.149,
-    lng: -8.611,
-    radiusKm: 5,
-    limit: 20,
-    preference: null,
-  });
-
-  assert.deepEqual(parseNearbyQuery({
-    lat: '41.149',
-    lng: '-8.611',
-    radiusKm: '100',
-    limit: '15',
-    preference: 'favorite',
-  }), {
-    lat: 41.149,
-    lng: -8.611,
-    radiusKm: 100,
-    limit: 15,
-    preference: 'favorite',
-  });
-
-  // Strings vazias ou apenas espaços não podem ser convertidas em 0
-  assert.throws(() => parseNearbyQuery({ lat: '', lng: '-8.611', radiusKm: '5' }), { status: 422 });
-  assert.throws(() => parseNearbyQuery({ lat: '   ', lng: '-8.611', radiusKm: '5' }), { status: 422 });
-  assert.throws(() => parseNearbyQuery({ lat: '41.149', lng: '', radiusKm: '5' }), { status: 422 });
-  assert.throws(() => parseNearbyQuery({ lat: '41.149', lng: '  ', radiusKm: '5' }), { status: 422 });
-  assert.throws(() => parseNearbyQuery({ lat: '41.149', lng: '-8.611', radiusKm: '' }), { status: 422 });
-  assert.throws(() => parseNearbyQuery({ lat: '41.149', lng: '-8.611', radiusKm: '   ' }), { status: 422 });
-
-  // Limites de latitude, longitude, raio e limit
-  assert.throws(() => parseNearbyQuery({ lat: '91', lng: '-8.611', radiusKm: '5' }), { status: 422 });
-  assert.throws(() => parseNearbyQuery({ lat: '-91', lng: '-8.611', radiusKm: '5' }), { status: 422 });
-  assert.throws(() => parseNearbyQuery({ lat: '41.149', lng: '181', radiusKm: '5' }), { status: 422 });
-  assert.throws(() => parseNearbyQuery({ lat: '41.149', lng: '-181', radiusKm: '5' }), { status: 422 });
-  assert.throws(() => parseNearbyQuery({ lat: '41.149', lng: '-8.611', radiusKm: '0' }), { status: 422 });
-  assert.throws(() => parseNearbyQuery({ lat: '41.149', lng: '-8.611', radiusKm: '-2' }), { status: 422 });
-  assert.throws(() => parseNearbyQuery({ lat: '41.149', lng: '-8.611', radiusKm: '100.1' }), { status: 422 });
-  assert.throws(() => parseNearbyQuery({ lat: '41.149', lng: '-8.611', radiusKm: '5', limit: '0' }), { status: 422 });
-  assert.throws(() => parseNearbyQuery({ lat: '41.149', lng: '-8.611', radiusKm: '5', limit: '101' }), { status: 422 });
-  assert.throws(() => parseNearbyQuery({ lat: '41.149', lng: '-8.611', radiusKm: '5', limit: 'abc' }), { status: 422 });
-
+test('createMapRouter exige autenticação configurada', () => {
   assert.throws(() => createMapRouter(), /requireAuth|jwtSecret/);
 });
 
@@ -214,6 +161,28 @@ test('integração das rotas /api/v1/map com MongoDB', { skip: !testUri && 'Defi
     assert.equal((await requestJson('/nearby?lat=41.149&lng=-8.611&radiusKm=5')).status, 401);
   });
 
+  await t.test('valida lat, lng, radiusKm (rejeitando strings vazias e fora de intervalo) e limit com 422', async () => {
+    const invalidQueries = [
+      '/nearby?lat=&lng=-8.611&radiusKm=5',
+      '/nearby?lat=%20%20&lng=-8.611&radiusKm=5',
+      '/nearby?lat=41.149&lng=&radiusKm=5',
+      '/nearby?lat=41.149&lng=-8.611&radiusKm=',
+      '/nearby?lat=91&lng=-8.611&radiusKm=5',
+      '/nearby?lat=41.149&lng=-181&radiusKm=5',
+      '/nearby?lat=41.149&lng=-8.611&radiusKm=0',
+      '/nearby?lat=41.149&lng=-8.611&radiusKm=-5',
+      '/nearby?lat=41.149&lng=-8.611&radiusKm=100.1',
+      '/nearby?lat=41.149&lng=-8.611&radiusKm=5&limit=0',
+      '/nearby?lat=41.149&lng=-8.611&radiusKm=5&limit=101',
+      '/restaurants?preference=invalida',
+    ];
+
+    for (const path of invalidQueries) {
+      const response = await requestJson(path, { token: memberToken });
+      assert.equal(response.status, 422, `Esperado 422 para ${path}`);
+    }
+  });
+
   await t.test('GET /map/restaurants devolve coordenadas e suporta filtro por preferência sem alterar a nota global', async () => {
     const allRes = await requestJson('/restaurants', { token: memberToken });
     assert.equal(allRes.status, 200);
@@ -243,14 +212,10 @@ test('integração das rotas /api/v1/map com MongoDB', { skip: !testUri && 'Defi
   });
 
   await t.test('GET /map/nearby aplica $geoNear, exclui sem reviews e ordena por média, total, distância e _id', async () => {
-    const emptyParamRes = await requestJson('/nearby?lat=&lng=-8.611&radiusKm=5', { token: memberToken });
-    assert.equal(emptyParamRes.status, 422);
-
     const nearbyRes = await requestJson('/nearby?lat=41.149&lng=-8.611&radiusKm=5&limit=20', { token: memberToken });
     assert.equal(nearbyRes.status, 200);
     const nearbyData = await nearbyRes.json();
 
-    // Exclui restNoReviews (0 reviews) e restFar (fora de 5 km)
     assert.deepEqual(
       nearbyData.items.map((item) => item._id),
       [

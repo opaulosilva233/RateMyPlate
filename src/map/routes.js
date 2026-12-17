@@ -1,21 +1,18 @@
 import { Router } from 'express';
 import { createRequireAuth } from '../http/auth.js';
-import {
-  listMapRestaurantsController,
-  listNearbyRestaurantsController,
-} from './controller.js';
+import { listMapRestaurants, listNearbyRestaurants } from './controller.js';
 
 export function createMapRouter({ requireAuth, jwtSecret } = {}) {
-  const authMiddleware = requireAuth ?? (jwtSecret ? createRequireAuth(jwtSecret) : null);
-  if (!authMiddleware) {
+  const auth = requireAuth ?? (jwtSecret ? createRequireAuth(jwtSecret) : null);
+  if (!auth) {
     throw new Error('Fornece "requireAuth" ou "jwtSecret" para criar o router do mapa.');
   }
 
   const router = Router();
-  router.use(authMiddleware);
+  router.use(auth);
 
-  router.get('/restaurants', listMapRestaurantsController);
-  router.get('/nearby', listNearbyRestaurantsController);
+  router.get('/restaurants', listMapRestaurants);
+  router.get('/nearby', listNearbyRestaurants);
 
   return router;
 }
