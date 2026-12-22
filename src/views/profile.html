@@ -1,0 +1,48 @@
+﻿<section id="account" hidden aria-labelledby="account-name">
+  <header class="profile-header">
+    <span class="profile-avatar" id="account-initials" aria-hidden="true"></span>
+    <div>
+      <h1 id="account-name"></h1>
+      <p id="account-handle"></p>
+    </div>
+  </header>
+  <div class="profile-grid">
+    <section class="panel profile-editor" aria-labelledby="profile-title">
+      <h2 id="profile-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#user-round-pen"></use></svg> Editar perfil</h2>
+      <form id="profile">
+        <div class="form-pair">
+          <label>Nome <input name="name" autocomplete="name" required></label>
+          <label>Nome de utilizador <input name="username" autocomplete="username" required></label>
+        </div>
+        <label>Biografia <textarea name="bio" rows="3"></textarea></label>
+        <fieldset>
+          <legend>Preferências gastronómicas</legend>
+          <div class="form-pair">
+            <label>Cozinha favorita <select name="favoriteCuisine" required></select></label>
+            <label>Cozinha menos favorita <select name="leastFavoriteCuisine" required></select></label>
+          </div>
+        </fieldset>
+        <div class="form-actions"><button><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#save"></use></svg> Guardar perfil</button></div>
+      </form>
+    </section>
+    <aside class="profile-sidebar" aria-label="Opções de conta">
+      <section class="panel" aria-labelledby="password-title">
+        <h2 id="password-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#lock-keyhole"></use></svg> Alterar palavra-passe</h2>
+        <form id="password">
+          <label>Palavra-passe atual <input name="currentPassword" type="password" autocomplete="current-password" required></label>
+          <label>Nova palavra-passe
+            <input name="newPassword" type="password" autocomplete="new-password" minlength="12" aria-describedby="new-password-hint" required>
+            <span class="field-hint" id="new-password-hint">Pelo menos 12 caracteres.</span>
+          </label>
+          <div class="form-actions"><button>Atualizar palavra-passe</button></div>
+        </form>
+      </section>
+      <section class="panel danger-settings" aria-labelledby="deactivate-title">
+        <h2 id="deactivate-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#user-round-x"></use></svg> Desativar conta</h2>
+        <p>As tuas avaliações e visitas são mantidas.</p>
+        <button id="deactivate" type="button">Desativar a minha conta</button>
+      </section>
+    </aside>
+  </div>
+</section>
+<p id="auth-message" role="status"></p>

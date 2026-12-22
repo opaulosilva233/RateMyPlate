@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import test from 'node:test';
@@ -41,7 +41,20 @@ test('serve o frontend e responde com JSON no prefixo da API', async (t) => {
 
   const home = await fetch(url);
   assert.equal(home.status, 200);
-  assert.match(await home.text(), /<h1>RateMyPlate<\/h1>/);
+  assert.match(await home.text(), /data-page="explore"/);
+  for (const [path, page] of [
+    ['/entrar', 'login'], ['/criar-conta', 'register'], ['/perfil', 'profile'],
+    ['/restaurantes/exemplo', 'restaurant'], ['/avaliacoes', 'reviews'], ['/guardados', 'saved'], ['/comunidade', 'community'],
+  ]) {
+    const response = await fetch(url + path);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /id="logout"/);
+    if (page === 'reviews') assert.match(html, /<h1 id="page-title">Avaliações<\/h1>/);
+    assert.ok(html.includes('data-page="' + page + '"'));
+    if (page !== 'login') assert.doesNotMatch(html, /<form id="login">/);
+    if (page !== 'register') assert.doesNotMatch(html, /<form id="register">/);
+  }
   const health = await fetch(`${url}/api/v1/health`);
   assert.equal(health.status, 503);
   assert.deepEqual(await health.json(), { status: 'unavailable', database: 'disconnected' });

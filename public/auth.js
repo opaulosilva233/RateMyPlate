@@ -1,6 +1,5 @@
-const loginForm = document.querySelector('#login');
+﻿const loginForm = document.querySelector('#login');
 const registerForm = document.querySelector('#register');
-const guest = document.querySelector('#guest');
 const account = document.querySelector('#account');
 const message = document.querySelector('#auth-message');
 const logoutButton = document.querySelector('#logout');
@@ -20,7 +19,7 @@ let token = sessionStorage.getItem(tokenKey);
 let currentUser;
 let categories = [];
 
-async function request(path, { method = 'GET', body, authenticated = false } = {}) {
+export async function request(path, { method = 'GET', body, authenticated = false } = {}) {
   const headers = {};
   if (body) headers['Content-Type'] = 'application/json';
   if (authenticated) headers.Authorization = `Bearer ${token}`;
@@ -36,28 +35,38 @@ async function request(path, { method = 'GET', body, authenticated = false } = {
   return data;
 }
 
-function showGuest() {
-  currentUser = undefined;
-  token = null;
+const authPage = Boolean(loginForm || registerForm);
+const next = new URLSearchParams(location.search).get('next');
+const target = next && /^\/(?:$|\?|comunidade(?:\?|$)|perfil(?:\?|$)|avaliacoes(?:\?|$)|guardados(?:\?|$)|restaurantes\/[^/]+$)/.test(next)
+  ? next : '/';
+
+function goToLogin(preserveTarget = false) {
   sessionStorage.removeItem(tokenKey);
-  guest.hidden = false;
-  account.hidden = true;
-  passwordForm.reset();
-  for (const details of account.querySelectorAll('details')) details.open = false;
-  memberSelect.replaceChildren();
-  memberProfile.textContent = '';
-  memberHistory.hidden = true;
+  const query = preserveTarget ? '?' + new URLSearchParams({ next: location.pathname + location.search }) : '';
+  location.replace('/entrar' + query);
 }
 
 async function showAccount() {
-  setProfile(await request('/auth/me', { authenticated: true }));
-  guest.hidden = true;
-  account.hidden = false;
+  const user = await request('/auth/me', { authenticated: true });
+  if (account) {
+    setProfile(user);
+    account.hidden = false;
+  }
+  document.querySelector('#navigation').hidden = false;
+  if (logoutButton) logoutButton.hidden = false;
+  document.dispatchEvent(new Event('ratemyplate:session'));
+  if (members) {
+    members.hidden = false;
+    await loadCommunity(user._id);
+  }
 }
 
 function setProfile(user) {
   currentUser = user;
   document.querySelector('#account-name').textContent = user.name;
+  document.querySelector('#account-handle').textContent = '@' + user.username;
+  document.querySelector('#account-initials').textContent = user.name.trim().split(/\s+/)
+    .slice(0, 2).map(part => [...part][0]).join('').toLocaleUpperCase('pt-PT');
   profileForm.elements.name.value = user.name;
   profileForm.elements.username.value = user.username;
   profileForm.elements.bio.value = user.bio;
@@ -77,14 +86,17 @@ async function loadCategories() {
       select.add(new Option('Escolhe uma cozinha', ''));
       for (const category of categories) select.add(new Option(category.name, category._id));
     }
-    registerForm.querySelector('button').disabled = false;
+    if (registerForm && categories.length >= 2) {
+      registerForm.querySelector('button').disabled = false;
+      notice.textContent = '';
+    }
     if (currentUser) setProfile(currentUser);
   } catch {
     notice.textContent = 'Não foi possível carregar as cozinhas. Recarrega a página para tentar novamente.';
   }
 }
 
-registerForm.addEventListener('submit', async (event) => {
+registerForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const { favoriteCuisine, leastFavoriteCuisine, ...details } = Object.fromEntries(new FormData(registerForm));
   if (favoriteCuisine === leastFavoriteCuisine) {
@@ -97,11 +109,8 @@ registerForm.addEventListener('submit', async (event) => {
     await request('/auth/register', {
       method: 'POST', body: { ...details, preferences: { favoriteCuisine, leastFavoriteCuisine } },
     });
-    registerForm.reset();
-    registerForm.closest('details').open = false;
-    loginForm.elements.email.value = details.email;
-    loginForm.elements.password.focus();
-    message.textContent = 'Conta criada. Já podes entrar.';
+    sessionStorage.setItem('ratemyplate.registeredEmail', details.email);
+    location.replace('/entrar');
   } catch (error) {
     message.textContent = error.message;
   } finally {
@@ -109,7 +118,7 @@ registerForm.addEventListener('submit', async (event) => {
   }
 });
 
-profileForm.addEventListener('submit', async (event) => {
+profileForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const { favoriteCuisine, leastFavoriteCuisine, ...profile } = Object.fromEntries(new FormData(profileForm));
   if (favoriteCuisine === leastFavoriteCuisine) {
@@ -134,7 +143,7 @@ profileForm.addEventListener('submit', async (event) => {
   }
 });
 
-passwordForm.addEventListener('submit', async (event) => {
+passwordForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = passwordForm.querySelector('button');
   button.disabled = true;
@@ -151,25 +160,27 @@ passwordForm.addEventListener('submit', async (event) => {
   }
 });
 
-members.addEventListener('toggle', async () => {
-  if (!members.open) return;
-  const userId = currentUser._id;
-  memberSelect.replaceChildren(new Option('Escolhe um membro', ''));
-  memberProfile.textContent = '';
-  memberHistory.hidden = true;
+async function loadCommunity(userId) {
+  memberProfile.textContent = 'A carregar membros?';
+  memberSelect.disabled = true;
   try {
-    const users = await request('/users', { authenticated: true });
-    if (currentUser?._id !== userId || !members.open) return;
+    const [users, cuisines] = await Promise.all([
+      request('/users', { authenticated: true }),
+      request('/categories').catch(() => []),
+    ]);
+    categories = cuisines;
     memberSelect.replaceChildren(new Option('Escolhe um membro', ''));
     for (const user of users) memberSelect.add(new Option(user.username, user._id));
-    memberSelect.value = userId;
-    await showMember();
+    memberSelect.value = users.some(user => user._id === userId) ? userId : (users[0]?._id ?? '');
+    memberSelect.disabled = !users.length;
+    if (users.length) await showMember();
+    else memberProfile.textContent = 'Ainda não há membros para mostrar.';
   } catch (error) {
     memberProfile.textContent = error.message;
   }
-});
+}
 
-memberSelect.addEventListener('change', showMember);
+memberSelect?.addEventListener('change', showMember);
 
 async function showMember() {
   const id = memberSelect.value;
@@ -236,13 +247,12 @@ function showList(list, labels, emptyMessage) {
   }
 }
 
-deactivateButton.addEventListener('click', async () => {
+deactivateButton?.addEventListener('click', async () => {
   if (!confirm('Queres desativar a tua conta? As avaliações e visitas são mantidas.')) return;
   deactivateButton.disabled = true;
   try {
     await request(`/users/${currentUser._id}`, { method: 'DELETE', authenticated: true });
-    showGuest();
-    message.textContent = 'Conta desativada.';
+    goToLogin();
   } catch (error) {
     message.textContent = error.message;
   } finally {
@@ -250,7 +260,7 @@ deactivateButton.addEventListener('click', async () => {
   }
 });
 
-loginForm.addEventListener('submit', async (event) => {
+loginForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = loginForm.querySelector('button');
   button.disabled = true;
@@ -258,37 +268,38 @@ loginForm.addEventListener('submit', async (event) => {
     const session = await request('/auth/login', {
       method: 'POST', body: Object.fromEntries(new FormData(loginForm)),
     });
-    token = session.token;
-    await showAccount();
-    sessionStorage.setItem(tokenKey, token);
-    loginForm.reset();
-    message.textContent = '';
+    sessionStorage.setItem(tokenKey, session.token);
+    location.replace(target);
   } catch (error) {
-    showGuest();
     message.textContent = error.message;
   } finally {
     button.disabled = false;
   }
 });
 
-logoutButton.addEventListener('click', async () => {
+logoutButton?.addEventListener('click', async () => {
   logoutButton.disabled = true;
   try {
     await request('/auth/logout', { method: 'POST', authenticated: true });
   } catch {
     // Terminar a sessão local mesmo que o token tenha expirado ou o servidor esteja indisponível.
   } finally {
-    showGuest();
-    message.textContent = 'Sessão terminada.';
-    logoutButton.disabled = false;
+    goToLogin();
   }
 });
 
-if (token) {
-  guest.hidden = true;
-  showAccount().catch(() => {
-    showGuest();
-    message.textContent = 'Não foi possível recuperar a sessão. Entra novamente.';
-  });
+if (loginForm) {
+  const registeredEmail = sessionStorage.getItem('ratemyplate.registeredEmail');
+  if (registeredEmail) {
+    sessionStorage.removeItem('ratemyplate.registeredEmail');
+    loginForm.elements.email.value = registeredEmail;
+    message.textContent = 'Conta criada. Já podes entrar.';
+    loginForm.elements.password.focus();
+  }
 }
-loadCategories();
+
+if (!authPage) {
+  if (token) showAccount().catch(() => goToLogin(true));
+  else goToLogin(true);
+}
+if (registerForm || profileForm) loadCategories();

@@ -1,0 +1,36 @@
+<section class="auth-layout">
+<aside class="auth-intro">
+          <span class="plate" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#utensils"></use></svg></span>
+          <div>
+            <h1>À mesa, entre amigos.</h1>
+            <p>Guarda os teus restaurantes e recorda as tuas visitas.</p>
+          </div>
+        </aside>
+<div class="auth-card">
+<section id="register-view" aria-labelledby="register-title">
+            <h2 id="register-title">Criar conta</h2>
+            <form id="register">
+              <div class="form-pair">
+                <label>Nome <input name="name" autocomplete="name" required></label>
+                <label>Nome de utilizador <input name="username" autocomplete="username" required></label>
+              </div>
+              <label>Email <input name="email" type="email" autocomplete="email" required></label>
+              <label>Palavra-passe
+                <input name="password" type="password" autocomplete="new-password" minlength="12" aria-describedby="password-hint" required>
+                <span class="field-hint" id="password-hint">Pelo menos 12 caracteres.</span>
+              </label>
+              <fieldset>
+                <legend>Preferências gastronómicas</legend>
+                <div class="form-pair">
+                  <label>Cozinha favorita <select name="favoriteCuisine" required></select></label>
+                  <label>Cozinha menos favorita <select name="leastFavoriteCuisine" required></select></label>
+                </div>
+                <p class="field-hint" id="categories-message" role="status">A carregar cozinhas…</p>
+              </fieldset>
+              <button type="submit" disabled><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#user-round-plus"></use></svg> Criar conta</button>
+            </form>
+            <p class="auth-switch">Já tens conta? <a href="/entrar">Entrar</a></p>
+          </section>
+<p id="auth-message" role="status"></p>
+</div>
+</section>

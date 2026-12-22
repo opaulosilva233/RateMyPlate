@@ -1,0 +1,23 @@
+<section id="members" hidden aria-labelledby="community-title">
+  <header class="hero">
+    <div><h1 id="community-title">Comunidade</h1><p>Consulta os perfis e o histórico de visitas dos membros.</p></div>
+    <span class="plate" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#users"></use></svg></span>
+  </header>
+  <div class="community-grid">
+    <section class="panel" aria-labelledby="members-title">
+      <h2 id="members-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#users"></use></svg> Membros</h2>
+      <label>Consultar perfil
+        <select id="member" disabled><option>Escolhe um membro</option></select>
+      </label>
+      <p id="member-profile" role="status"></p>
+    </section>
+    <section class="panel" id="member-history" hidden aria-labelledby="member-history-title">
+      <h2 id="member-history-title">Histórico</h2>
+      <p id="history-status" role="status"></p>
+      <h3>Visitas e avaliações</h3>
+      <ul id="member-visits"></ul>
+      <h3><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#store"></use></svg> Restaurantes criados</h3>
+      <ul id="member-restaurants"></ul>
+    </section>
+  </div>
+</section>

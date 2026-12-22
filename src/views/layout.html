@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="RateMyPlate, o registo de restaurantes entre amigos.">
+    <title>{{title}} &mdash; RateMyPlate</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&amp;family=DM+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/status.js"></script>
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body data-page="{{page}}">
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">RateMy<span>Plate</span></a>
+        <nav id="navigation" aria-label="Navegação principal" hidden>
+          <a href="/"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#compass"></use></svg> Explorar</a>
+          <a href="/avaliacoes"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#star"></use></svg> Avaliações</a>
+          <a href="/guardados"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#bookmark"></use></svg> Guardados</a>
+          <a href="/comunidade"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#users"></use></svg> Comunidade</a>
+          <a href="/perfil"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#user-round"></use></svg> Perfil</a>
+        </nav>
+        <button id="logout" type="button" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#log-out"></use></svg> Sair</button>
+      </div>
+    </header>
+    <main class="shell">
+      {{content}}
+      <p class="status" role="status" id="status">A verificar a ligação ao servidor…</p>
+    </main>
+  </body>
+</html>
