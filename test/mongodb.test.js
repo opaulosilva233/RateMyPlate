@@ -191,6 +191,42 @@ test('integração da fundação com MongoDB', { skip: !testUri && 'Define TEST_
     assert.equal(await Wishlist.countDocuments(entry), 1);
   });
 
+  await t.test('wishlist pessoal: listar, adicionar e impedir duplicados', async (context) => {
+    const secret = 'w'.repeat(32);
+    const member = await User.create({
+      name: 'Membro wishlist', username: 'membro-wishlist', email: 'wishlist@example.test',
+      passwordHash: admin.passwordHash, preferences: admin.preferences,
+    });
+    const server = createApp({ jwtSecret: secret }).listen(0, '127.0.0.1');
+    context.after(() => new Promise((resolve) => server.close(resolve)));
+    await once(server, 'listening');
+    const url = `http://127.0.0.1:${server.address().port}/api/v1/wishlist`;
+    const headers = {
+      Authorization: `Bearer ${createAccessToken(member.id, secret)}`,
+      'Content-Type': 'application/json',
+    };
+    const add = (body) => fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+
+    assert.equal((await fetch(url)).status, 401);
+    const empty = await fetch(url, { headers });
+    assert.equal(empty.status, 200);
+    assert.deepEqual(await empty.json(), []);
+    assert.equal((await add({ restaurantId: new mongoose.Types.ObjectId() })).status, 422);
+    assert.equal((await add({ restaurantId: restaurant.id, priority: 'urgent' })).status, 422);
+
+    const created = await add({ restaurantId: restaurant.id, userId: admin.id });
+    assert.equal(created.status, 201);
+    const entry = await created.json();
+    assert.equal(entry.userId, member.id);
+    assert.equal(entry.priority, 'medium');
+    assert.equal(entry.notes, '');
+    assert.equal((await add({ restaurantId: restaurant.id })).status, 409);
+
+    const listed = await fetch(url, { headers });
+    assert.equal(listed.status, 200);
+    assert.deepEqual((await listed.json()).map((item) => item._id), [entry._id]);
+  });
+
   await t.test('histórico próprio e de outros membros mantém visitas repetidas', async (context) => {
     const secret = 'h'.repeat(32);
     const member = await User.create({
