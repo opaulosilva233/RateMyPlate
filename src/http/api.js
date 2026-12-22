@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { isDatabaseReady } from '../database.js';
 import { Category } from '../models/category.js';
+import { createAdminRouter } from './admin-routes.js';
 import { createAuthRouter } from './auth-routes.js';
 import { createUsersRouter } from './users-routes.js';
 import { HttpError } from './errors.js';
@@ -25,6 +26,7 @@ export function createApiRouter(jwtSecret) {
   if (jwtSecret) {
     api.use('/auth', createAuthRouter(jwtSecret));
     api.use('/users', createUsersRouter(jwtSecret));
+    api.use('/admin', createAdminRouter(jwtSecret));
   }
 
   return api;

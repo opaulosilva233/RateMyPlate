@@ -4,9 +4,9 @@ import { User } from '../models/user.js';
 import { Review } from '../models/review.js';
 import { Restaurant } from '../models/restaurant.js';
 import { HttpError } from './errors.js';
+import { updateAccountAccess } from './account-access.js';
 
 const profileFields = 'name username bio avatar preferences';
-let pendingDeactivation = Promise.resolve();
 
 function isOwner(request) {
   return request.auth.userId === request.params.id.toLowerCase();
@@ -135,25 +135,6 @@ export async function changePassword(request, response) {
   response.status(204).end();
 }
 
-async function setUserInactive(userId, adminId) {
-  if (adminId) {
-    const admin = await User.exists({ _id: adminId, active: true, role: 'admin' });
-    if (!admin) throw new HttpError(403, 'FORBIDDEN', 'Não podes desativar esta conta.');
-  }
-
-  const user = await User.findById(userId);
-  if (!user) throw userNotFound();
-  if (!user.active) return;
-
-  if (user.role === 'admin') {
-    const otherAdmin = await User.exists({ _id: { $ne: user._id }, active: true, role: 'admin' });
-    if (!otherAdmin) {
-      throw new HttpError(409, 'LAST_ADMIN', 'Não podes desativar o último administrador ativo.');
-    }
-  }
-  await User.updateOne({ _id: user._id }, { active: false });
-}
-
 export async function deactivateUser(request, response) {
   const ownAccount = isOwner(request);
   if (!ownAccount && request.auth.role !== 'admin') {
@@ -161,9 +142,6 @@ export async function deactivateUser(request, response) {
   }
 
   const adminId = ownAccount ? null : request.auth.userId;
-  // Processa uma desativação de cada vez para proteger o último admin.
-  const operation = pendingDeactivation.then(() => setUserInactive(request.params.id, adminId));
-  pendingDeactivation = operation.catch(() => {});
-  await operation;
+  await updateAccountAccess(request.params.id, { active: false }, adminId);
   response.status(204).end();
 }
