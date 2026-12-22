@@ -3,6 +3,7 @@ import { isObjectIdOrHexString } from 'mongoose';
 import { createRequireAuth } from './auth.js';
 import { HttpError } from './errors.js';
 import { listUsers, getUser, updateProfile, changePassword, deactivateUser } from './users-controller.js';
+import { listUserReviews, listUserVisits, listUserRestaurants } from './users-controller.js';
 
 export function createUsersRouter(jwtSecret) {
   const router = Router();
@@ -19,6 +20,9 @@ export function createUsersRouter(jwtSecret) {
   });
   router.get('/', listUsers);
   router.get('/:id', getUser);
+  router.get('/:id/reviews', listUserReviews);
+  router.get('/:id/visits', listUserVisits);
+  router.get('/:id/restaurants', listUserRestaurants);
   router.put('/:id', updateProfile);
   router.patch('/:id/password', changePassword);
   router.delete('/:id', deactivateUser);

@@ -191,6 +191,44 @@ test('integração da fundação com MongoDB', { skip: !testUri && 'Define TEST_
     assert.equal(await Wishlist.countDocuments(entry), 1);
   });
 
+  await t.test('histórico próprio e de outros membros mantém visitas repetidas', async (context) => {
+    const secret = 'h'.repeat(32);
+    const member = await User.create({
+      name: 'Outro membro', username: 'outro-membro', email: 'historico@example.test',
+      passwordHash: admin.passwordHash, preferences: admin.preferences,
+    });
+    const server = createApp({ jwtSecret: secret }).listen(0, '127.0.0.1');
+    context.after(() => new Promise((resolve) => server.close(resolve)));
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${server.address().port}/api/v1/users`;
+    const headers = { Authorization: `Bearer ${createAccessToken(member.id, secret)}` };
+    const history = (id, path) => fetch(`${base}/${id}/${path}`, { headers });
+
+    assert.equal((await fetch(`${base}/${admin.id}/visits`)).status, 401);
+    assert.equal((await history(new mongoose.Types.ObjectId(), 'visits')).status, 404);
+    const ownVisits = await history(member.id, 'visits');
+    assert.equal(ownVisits.status, 200);
+    assert.deepEqual(await ownVisits.json(), []);
+
+    const visitsResponse = await history(admin.id, 'visits');
+    assert.equal(visitsResponse.status, 200);
+    const visits = await visitsResponse.json();
+    assert.deepEqual(visits.map((visit) => visit.visitDate), [
+      '2026-01-04T18:00:00.000Z', '2026-01-02T18:00:00.000Z',
+    ]);
+    assert.ok(visits.every((visit) => visit.restaurant._id === restaurant.id && visit.rating === 5));
+
+    const reviewsResponse = await history(admin.id, 'reviews');
+    assert.equal(reviewsResponse.status, 200);
+    const reviews = await reviewsResponse.json();
+    assert.deepEqual(reviews.map((review) => review._id), visits.map((visit) => visit._id));
+    assert.equal(reviews[1].pricePerPerson, '18.50');
+
+    const restaurantsResponse = await history(admin.id, 'restaurants');
+    assert.equal(restaurantsResponse.status, 200);
+    assert.deepEqual((await restaurantsResponse.json()).map((entry) => entry._id), [restaurant.id]);
+  });
+
   await t.test('API ligada e permissões refletem alterações da conta', async (context) => {
     const secret = 's'.repeat(32);
     const token = createAccessToken(admin._id, secret);

@@ -9,6 +9,11 @@ const passwordForm = document.querySelector('#password');
 const members = document.querySelector('#members');
 const memberSelect = document.querySelector('#member');
 const memberProfile = document.querySelector('#member-profile');
+const memberHistory = document.querySelector('#member-history');
+const historyStatus = document.querySelector('#history-status');
+const memberVisits = document.querySelector('#member-visits');
+const memberRestaurants = document.querySelector('#member-restaurants');
+const visitDateFormat = new Intl.DateTimeFormat('pt-PT', { dateStyle: 'medium' });
 const deactivateButton = document.querySelector('#deactivate');
 const tokenKey = 'ratemyplate.token';
 let token = sessionStorage.getItem(tokenKey);
@@ -41,6 +46,7 @@ function showGuest() {
   for (const details of account.querySelectorAll('details')) details.open = false;
   memberSelect.replaceChildren();
   memberProfile.textContent = '';
+  memberHistory.hidden = true;
 }
 
 async function showAccount() {
@@ -150,19 +156,25 @@ members.addEventListener('toggle', async () => {
   const userId = currentUser._id;
   memberSelect.replaceChildren(new Option('Escolhe um membro', ''));
   memberProfile.textContent = '';
+  memberHistory.hidden = true;
   try {
     const users = await request('/users', { authenticated: true });
     if (currentUser?._id !== userId || !members.open) return;
     memberSelect.replaceChildren(new Option('Escolhe um membro', ''));
     for (const user of users) memberSelect.add(new Option(user.username, user._id));
+    memberSelect.value = userId;
+    await showMember();
   } catch (error) {
     memberProfile.textContent = error.message;
   }
 });
 
-memberSelect.addEventListener('change', async () => {
+memberSelect.addEventListener('change', showMember);
+
+async function showMember() {
   const id = memberSelect.value;
   memberProfile.textContent = '';
+  memberHistory.hidden = true;
   if (!id) return;
   try {
     const user = await request(`/users/${id}`, { authenticated: true });
@@ -175,10 +187,54 @@ memberSelect.addEventListener('change', async () => {
       favorite && `Cozinha favorita: ${favorite.name}`,
       leastFavorite && `Cozinha menos favorita: ${leastFavorite.name}`,
     ].filter(Boolean).join('\n');
+    await showMemberHistory(id);
   } catch (error) {
     if (memberSelect.value === id) memberProfile.textContent = error.message;
   }
-});
+}
+
+async function showMemberHistory(id) {
+  memberVisits.replaceChildren();
+  memberRestaurants.replaceChildren();
+  historyStatus.textContent = 'A carregar o histórico…';
+  memberHistory.hidden = false;
+  const path = `/users/${id}`;
+  const options = { authenticated: true };
+
+  try {
+    const [visits, reviews, restaurants] = await Promise.all([
+      request(`${path}/visits`, options),
+      request(`${path}/reviews`, options),
+      request(`${path}/restaurants`, options),
+    ]);
+    if (memberSelect.value !== id) return;
+
+    const reviewsById = new Map(reviews.map((review) => [review._id, review]));
+    const visitLabels = visits.map((visit) => {
+      const date = visitDateFormat.format(new Date(visit.visitDate));
+      const restaurant = visit.restaurant?.name ?? 'Restaurante indisponível';
+      const comment = reviewsById.get(visit._id)?.comment;
+      const summary = `${date} — ${restaurant} — ${visit.rating}/5`;
+      return comment ? `${summary}: ${comment}` : summary;
+    });
+
+    showList(memberVisits, visitLabels, 'Sem visitas registadas.');
+    showList(memberRestaurants, restaurants.map((restaurant) => restaurant.name), 'Nenhum restaurante criado.');
+    historyStatus.textContent = '';
+  } catch (error) {
+    if (memberSelect.value === id) historyStatus.textContent = error.message;
+  }
+}
+
+function showList(list, labels, emptyMessage) {
+  const items = labels.length ? labels : [emptyMessage];
+  list.replaceChildren();
+  for (const label of items) {
+    const item = document.createElement('li');
+    item.textContent = label;
+    list.append(item);
+  }
+}
 
 deactivateButton.addEventListener('click', async () => {
   if (!confirm('Queres desativar a tua conta? As avaliações e visitas são mantidas.')) return;

@@ -1,6 +1,8 @@
 import { isObjectIdOrHexString } from 'mongoose';
 import { hashPassword, verifyPassword } from '../auth/passwords.js';
 import { User } from '../models/user.js';
+import { Review } from '../models/review.js';
+import { Restaurant } from '../models/restaurant.js';
 import { HttpError } from './errors.js';
 
 const profileFields = 'name username bio avatar preferences';
@@ -30,6 +32,42 @@ export async function getUser(request, response) {
   const user = await User.findOne({ _id: request.params.id, active: true }).select(fields);
   if (!user) throw userNotFound();
   response.json(user);
+}
+
+async function checkHistoryUser(userId) {
+  const user = await User.exists({ _id: userId });
+  if (!user) throw userNotFound();
+}
+
+export async function listUserReviews(request, response) {
+  const userId = request.params.id;
+  await checkHistoryUser(userId);
+  const reviews = await Review.find({ userId }).sort({ visitDate: -1, _id: -1 });
+  response.json(reviews);
+}
+
+export async function listUserVisits(request, response) {
+  const userId = request.params.id;
+  await checkHistoryUser(userId);
+  const reviews = await Review.find({ userId })
+    .select('restaurantId visitDate ratings.overall')
+    .sort({ visitDate: -1, _id: -1 })
+    .populate('restaurantId', 'name');
+
+  const visits = reviews.map((review) => ({
+    _id: review._id,
+    restaurant: review.restaurantId,
+    visitDate: review.visitDate,
+    rating: review.ratings.overall,
+  }));
+  response.json(visits);
+}
+
+export async function listUserRestaurants(request, response) {
+  const userId = request.params.id;
+  await checkHistoryUser(userId);
+  const restaurants = await Restaurant.find({ createdBy: userId }).sort({ name: 1, _id: 1 });
+  response.json(restaurants);
 }
 
 export async function updateProfile(request, response) {
