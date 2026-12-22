@@ -191,7 +191,7 @@ test('integração da fundação com MongoDB', { skip: !testUri && 'Define TEST_
     assert.equal(await Wishlist.countDocuments(entry), 1);
   });
 
-  await t.test('wishlist pessoal: listar, adicionar e impedir duplicados', async (context) => {
+  await t.test('wishlist: adicionar, consultar, editar e remover', async (context) => {
     const secret = 'w'.repeat(32);
     const member = await User.create({
       name: 'Membro wishlist', username: 'membro-wishlist', email: 'wishlist@example.test',
@@ -225,6 +225,31 @@ test('integração da fundação com MongoDB', { skip: !testUri && 'Define TEST_
     const listed = await fetch(url, { headers });
     assert.equal(listed.status, 200);
     assert.deepEqual((await listed.json()).map((item) => item._id), [entry._id]);
+
+    const adminHeaders = { ...headers, Authorization: `Bearer ${createAccessToken(admin.id, secret)}` };
+    const otherList = await fetch(new URL(`users/${member.id}/wishlist`, url), { headers: adminHeaders });
+    assert.equal(otherList.status, 200);
+    assert.deepEqual((await otherList.json()).map((item) => item._id), [entry._id]);
+
+    const entryUrl = `${url}/${entry._id}`;
+    const edit = (body, authHeaders = headers) => fetch(entryUrl, {
+      method: 'PUT', headers: authHeaders, body: JSON.stringify(body),
+    });
+    assert.equal((await edit({ priority: 'high' }, adminHeaders)).status, 403);
+    assert.equal((await fetch(entryUrl, { method: 'DELETE', headers: adminHeaders })).status, 403);
+    assert.equal((await edit({ notes: 12 })).status, 422);
+
+    const updated = await edit({ notes: 'Experimentar a francesinha' });
+    assert.equal(updated.status, 200);
+    const saved = await updated.json();
+    assert.equal(saved.notes, 'Experimentar a francesinha');
+    assert.equal(saved.priority, 'medium');
+    assert.equal(saved.restaurantId, restaurant.id);
+
+    const removed = await fetch(entryUrl, { method: 'DELETE', headers });
+    assert.equal(removed.status, 204);
+    assert.deepEqual(await (await fetch(url, { headers })).json(), []);
+    assert.equal((await edit({ priority: 'high' })).status, 404);
   });
 
   await t.test('histórico próprio e de outros membros mantém visitas repetidas', async (context) => {
