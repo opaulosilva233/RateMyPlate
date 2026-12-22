@@ -59,13 +59,17 @@ label {
   gap: 0.25rem;
 }
 
-input, select, button {
+input, select, textarea, button {
   box-sizing: border-box;
   min-height: 2.5rem;
   padding: 0.45rem 0.65rem;
   border: 1px solid #a79f90;
   border-radius: 0.5rem;
   font: inherit;
+}
+
+#member-profile {
+  white-space: pre-line;
 }
 
 button {

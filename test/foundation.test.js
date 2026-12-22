@@ -55,6 +55,7 @@ test('serve o frontend e responde com JSON no prefixo da API', async (t) => {
   assert.equal((await invalid.json()).error.code, 'INVALID_REQUEST');
   assert.equal((await fetch(`${url}/api/v1/auth/me`)).status, 401);
   assert.equal((await fetch(`${url}/api/v1/auth/logout`, { method: 'POST' })).status, 401);
+  assert.equal((await fetch(`${url}/api/v1/users`)).status, 401);
   const incomplete = await fetch(`${url}/api/v1/auth/register`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
   });

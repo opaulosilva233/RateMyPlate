@@ -16,6 +16,36 @@
       <section id="account" hidden>
         <h2>Olá, <span id="account-name"></span></h2>
         <button id="logout" type="button">Sair</button>
+        <details>
+          <summary>Editar perfil e preferências</summary>
+          <form id="profile">
+            <label>Nome <input name="name" autocomplete="name" required></label>
+            <label>Nome de utilizador <input name="username" autocomplete="username" required></label>
+            <label>Biografia <textarea name="bio" rows="3"></textarea></label>
+            <label>Cozinha favorita <select name="favoriteCuisine" required></select></label>
+            <label>Cozinha menos favorita <select name="leastFavoriteCuisine" required></select></label>
+            <button>Guardar perfil</button>
+          </form>
+        </details>
+        <details>
+          <summary>Alterar palavra-passe</summary>
+          <form id="password">
+            <label>Palavra-passe atual <input name="currentPassword" type="password" autocomplete="current-password" required></label>
+            <label>Nova palavra-passe (mínimo de 12 caracteres)
+              <input name="newPassword" type="password" autocomplete="new-password" minlength="12" required>
+            </label>
+            <button>Alterar palavra-passe</button>
+          </form>
+        </details>
+        <details id="members">
+          <summary>Membros</summary>
+          <label>Consultar perfil <select id="member"></select></label>
+          <p id="member-profile"></p>
+        </details>
+        <details>
+          <summary>Desativar conta</summary>
+          <button id="deactivate" type="button">Desativar a minha conta</button>
+        </details>
       </section>
       <section id="guest">
         <form id="login">

@@ -4,8 +4,16 @@ const guest = document.querySelector('#guest');
 const account = document.querySelector('#account');
 const message = document.querySelector('#auth-message');
 const logoutButton = document.querySelector('#logout');
+const profileForm = document.querySelector('#profile');
+const passwordForm = document.querySelector('#password');
+const members = document.querySelector('#members');
+const memberSelect = document.querySelector('#member');
+const memberProfile = document.querySelector('#member-profile');
+const deactivateButton = document.querySelector('#deactivate');
 const tokenKey = 'ratemyplate.token';
 let token = sessionStorage.getItem(tokenKey);
+let currentUser;
+let categories = [];
 
 async function request(path, { method = 'GET', body, authenticated = false } = {}) {
   const headers = {};
@@ -24,32 +32,47 @@ async function request(path, { method = 'GET', body, authenticated = false } = {
 }
 
 function showGuest() {
+  currentUser = undefined;
   token = null;
   sessionStorage.removeItem(tokenKey);
   guest.hidden = false;
   account.hidden = true;
+  passwordForm.reset();
+  for (const details of account.querySelectorAll('details')) details.open = false;
+  memberSelect.replaceChildren();
+  memberProfile.textContent = '';
 }
 
 async function showAccount() {
-  const user = await request('/auth/me', { authenticated: true });
-  document.querySelector('#account-name').textContent = user.name;
+  setProfile(await request('/auth/me', { authenticated: true }));
   guest.hidden = true;
   account.hidden = false;
+}
+
+function setProfile(user) {
+  currentUser = user;
+  document.querySelector('#account-name').textContent = user.name;
+  profileForm.elements.name.value = user.name;
+  profileForm.elements.username.value = user.username;
+  profileForm.elements.bio.value = user.bio;
+  profileForm.elements.favoriteCuisine.value = user.preferences.favoriteCuisine;
+  profileForm.elements.leastFavoriteCuisine.value = user.preferences.leastFavoriteCuisine;
 }
 
 async function loadCategories() {
   const notice = document.querySelector('#categories-message');
   try {
-    const categories = await request('/categories');
+    categories = await request('/categories');
     if (categories.length < 2) {
       notice.textContent = 'São necessárias pelo menos duas cozinhas para criar conta.';
       return;
     }
-    for (const select of registerForm.querySelectorAll('select')) {
+    for (const select of document.querySelectorAll('#register select, #profile select')) {
       select.add(new Option('Escolhe uma cozinha', ''));
       for (const category of categories) select.add(new Option(category.name, category._id));
     }
     registerForm.querySelector('button').disabled = false;
+    if (currentUser) setProfile(currentUser);
   } catch {
     notice.textContent = 'Não foi possível carregar as cozinhas. Recarrega a página para tentar novamente.';
   }
@@ -77,6 +100,97 @@ registerForm.addEventListener('submit', async (event) => {
     message.textContent = error.message;
   } finally {
     button.disabled = false;
+  }
+});
+
+profileForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const { favoriteCuisine, leastFavoriteCuisine, ...profile } = Object.fromEntries(new FormData(profileForm));
+  if (favoriteCuisine === leastFavoriteCuisine) {
+    message.textContent = 'Escolhe duas cozinhas diferentes.';
+    return;
+  }
+  const userId = currentUser._id;
+  const button = profileForm.querySelector('button');
+  button.disabled = true;
+  try {
+    const user = await request(`/users/${userId}`, {
+      method: 'PUT', authenticated: true,
+      body: { ...profile, preferences: { favoriteCuisine, leastFavoriteCuisine } },
+    });
+    if (currentUser?._id !== userId) return;
+    setProfile(user);
+    message.textContent = 'Perfil atualizado.';
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+passwordForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = passwordForm.querySelector('button');
+  button.disabled = true;
+  try {
+    await request(`/users/${currentUser._id}/password`, {
+      method: 'PATCH', authenticated: true, body: Object.fromEntries(new FormData(passwordForm)),
+    });
+    passwordForm.reset();
+    message.textContent = 'Palavra-passe alterada.';
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+members.addEventListener('toggle', async () => {
+  if (!members.open) return;
+  const userId = currentUser._id;
+  memberSelect.replaceChildren(new Option('Escolhe um membro', ''));
+  memberProfile.textContent = '';
+  try {
+    const users = await request('/users', { authenticated: true });
+    if (currentUser?._id !== userId || !members.open) return;
+    memberSelect.replaceChildren(new Option('Escolhe um membro', ''));
+    for (const user of users) memberSelect.add(new Option(user.username, user._id));
+  } catch (error) {
+    memberProfile.textContent = error.message;
+  }
+});
+
+memberSelect.addEventListener('change', async () => {
+  const id = memberSelect.value;
+  memberProfile.textContent = '';
+  if (!id) return;
+  try {
+    const user = await request(`/users/${id}`, { authenticated: true });
+    if (memberSelect.value !== id) return;
+    const favorite = categories.find((category) => category._id === user.preferences.favoriteCuisine);
+    const leastFavorite = categories.find((category) => category._id === user.preferences.leastFavoriteCuisine);
+    memberProfile.textContent = [
+      `${user.name} (@${user.username})`,
+      user.bio,
+      favorite && `Cozinha favorita: ${favorite.name}`,
+      leastFavorite && `Cozinha menos favorita: ${leastFavorite.name}`,
+    ].filter(Boolean).join('\n');
+  } catch (error) {
+    if (memberSelect.value === id) memberProfile.textContent = error.message;
+  }
+});
+
+deactivateButton.addEventListener('click', async () => {
+  if (!confirm('Queres desativar a tua conta? As avaliações e visitas são mantidas.')) return;
+  deactivateButton.disabled = true;
+  try {
+    await request(`/users/${currentUser._id}`, { method: 'DELETE', authenticated: true });
+    showGuest();
+    message.textContent = 'Conta desativada.';
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    deactivateButton.disabled = false;
   }
 });
 

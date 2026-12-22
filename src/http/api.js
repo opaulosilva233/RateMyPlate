@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { isDatabaseReady } from '../database.js';
 import { Category } from '../models/category.js';
 import { createAuthRouter } from './auth-routes.js';
+import { createUsersRouter } from './users-routes.js';
 import { HttpError } from './errors.js';
 
 export function createApiRouter(jwtSecret) {
@@ -21,7 +22,10 @@ export function createApiRouter(jwtSecret) {
     }
     response.json(await Category.find().sort({ name: 1 }));
   });
-  if (jwtSecret) api.use('/auth', createAuthRouter(jwtSecret));
+  if (jwtSecret) {
+    api.use('/auth', createAuthRouter(jwtSecret));
+    api.use('/users', createUsersRouter(jwtSecret));
+  }
 
   return api;
 }

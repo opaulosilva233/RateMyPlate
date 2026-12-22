@@ -20,7 +20,7 @@ const seedScript = fileURLToPath(new URL('../scripts/seed.js', import.meta.url))
 const testUri = process.env.TEST_MONGODB_URI;
 
 test('integração da fundação com MongoDB', { skip: !testUri && 'Define TEST_MONGODB_URI.' }, async (t) => {
-  const database = `ratemyplate_test_${randomUUID().replaceAll('-', '')}`;
+  const database = `rmp_t_${randomUUID().replaceAll('-', '')}`;
   const uri = testUri.replace(/^(mongodb(?:\+srv)?:\/\/[^/?]+)(?:\/[^?]*)?/, `$1/${database}`);
   t.after(async () => {
     try {
@@ -88,10 +88,48 @@ test('integração da fundação com MongoDB', { skip: !testUri && 'Define TEST_
     assert.equal(profile.passwordHash, undefined);
     assert.equal((await fetch(`${base}/auth/logout`, { method: 'POST', headers })).status, 204);
 
+    const userRequest = (id, method = 'GET', body, authHeaders = headers, suffix = '') =>
+      fetch(`${base}/users/${id}${suffix}`, {
+        method, headers: { ...authHeaders, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+    const otherProfile = await (await userRequest(admin.id)).json();
+    assert.equal(otherProfile.name, admin.name);
+    assert.equal(otherProfile.email, undefined);
+    assert.equal((await userRequest(admin.id, 'PUT', { name: 'Outra pessoa' })).status, 403);
+    assert.equal((await userRequest(admin.id, 'DELETE')).status, 403);
+
+    const updated = await userRequest(user._id, 'PUT', {
+      bio: 'Gosto de experimentar restaurantes.', role: 'admin', active: false,
+      preferences: { favoriteCuisine: preferences.leastFavoriteCuisine, leastFavoriteCuisine: preferences.favoriteCuisine },
+    });
+    assert.equal(updated.status, 200);
+    const updatedUser = await updated.json();
+    assert.equal(updatedUser.role, 'user');
+    assert.equal(updatedUser.active, true);
+    assert.equal(updatedUser.preferences.favoriteCuisine, preferences.leastFavoriteCuisine);
+    assert.equal(updatedUser.bio, 'Gosto de experimentar restaurantes.');
+    assert.equal((await userRequest(user._id, 'PUT', {
+      preferences: { ...preferences, leastFavoriteCuisine: preferences.favoriteCuisine },
+    })).status, 422);
+
+    const newPassword = 'nova palavra-passe de teste';
+    assert.equal((await userRequest(user._id, 'PATCH', {
+      currentPassword: 'incorreta', newPassword,
+    }, headers, '/password')).status, 403);
+    assert.equal((await userRequest(user._id, 'PATCH', {
+      currentPassword: password, newPassword,
+    }, headers, '/password')).status, 204);
+    assert.equal((await post('login', { email: data.email, password: newPassword })).status, 200);
+
+    const adminHeaders = { Authorization: `Bearer ${createAccessToken(admin.id, 't'.repeat(32))}` };
+    assert.equal((await userRequest(admin.id, 'DELETE', undefined, adminHeaders)).status, 409);
     const wrong = await post('login', { email: data.email, password: 'palavra-passe errada' });
     assert.equal(wrong.status, 401);
-    await User.updateOne({ _id: user._id }, { active: false });
-    const inactive = await post('login', { email: data.email, password });
+    assert.equal((await userRequest(user._id, 'DELETE')).status, 204);
+    assert.equal((await User.findById(user._id)).active, false);
+    const activeUsers = await (await fetch(`${base}/users`, { headers: adminHeaders })).json();
+    assert.ok(activeUsers.every((entry) => entry._id !== user._id && entry.email === undefined));
+    const inactive = await post('login', { email: data.email, password: newPassword });
     assert.equal(inactive.status, 401);
     assert.deepEqual(await inactive.json(), await wrong.json());
     assert.equal((await fetch(`${base}/auth/me`, { headers })).status, 401);
