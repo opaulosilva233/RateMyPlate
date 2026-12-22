@@ -10,6 +10,10 @@ const adminPanel = document.querySelector('#admin');
 const adminMessage = document.querySelector('#admin-message');
 const adminTable = document.querySelector('#admin-accounts tbody');
 const refreshAccounts = document.querySelector('#refresh-accounts');
+const moderation = document.querySelector('#moderation');
+const refreshReviews = document.querySelector('#refresh-reviews');
+const moderationMessage = document.querySelector('#moderation-message');
+const moderationReviews = document.querySelector('#moderation-reviews');
 const members = document.querySelector('#members');
 const memberSelect = document.querySelector('#member');
 const memberProfile = document.querySelector('#member-profile');
@@ -77,9 +81,12 @@ function hideAdminPanel() {
   adminPanel.open = false;
   adminTable.replaceChildren();
   adminMessage.textContent = '';
+  moderation.open = false;
+  moderationReviews.replaceChildren();
+  moderationMessage.textContent = '';
 }
 
-function handleAdminError(error) {
+function handleAdminError(error, notice = adminMessage) {
   if (error.status === 401) {
     showGuest();
     message.textContent = 'Sessão inválida ou expirada. Entra novamente.';
@@ -88,7 +95,7 @@ function handleAdminError(error) {
     hideAdminPanel();
     message.textContent = error.message;
   } else {
-    adminMessage.textContent = error.message;
+    notice.textContent = error.message;
   }
 }
 
@@ -161,6 +168,66 @@ adminPanel.addEventListener('toggle', () => {
   if (adminPanel.open) loadAccounts();
 });
 refreshAccounts.addEventListener('click', () => loadAccounts());
+
+async function loadReviews() {
+  if (adminPanel.hidden || refreshReviews.disabled) return;
+  const sessionToken = token;
+  refreshReviews.disabled = true;
+  moderationReviews.replaceChildren();
+  moderationMessage.textContent = 'A carregar avaliações…';
+  try {
+    const result = await request('/reviews', { authenticated: true });
+    if (token !== sessionToken || adminPanel.hidden) return;
+    const reviews = Array.isArray(result) ? result : result.reviews;
+    if (!Array.isArray(reviews)) throw new Error('Não foi possível ler a lista de avaliações.');
+    for (const review of reviews) {
+      const item = document.createElement('li');
+      const summary = document.createElement('p');
+      const date = visitDateFormat.format(new Date(review.visitDate));
+      const restaurant = review.restaurantId?.name ?? review.restaurantId;
+      const author = review.userId?.username ?? review.userId;
+      summary.textContent = [date, restaurant, author, `${review.ratings.overall}/5`, review.comment]
+        .filter(Boolean).join(' — ');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Remover avaliação';
+      button.addEventListener('click', () => removeReview(review._id, item, button));
+      item.append(summary, button);
+      moderationReviews.append(item);
+    }
+    moderationMessage.textContent = reviews.length ? '' : 'Não há avaliações para moderar.';
+  } catch (error) {
+    if (token !== sessionToken || adminPanel.hidden) return;
+    if (error.status === 404) moderationMessage.textContent = 'A API de avaliações ainda não está disponível.';
+    else handleAdminError(error, moderationMessage);
+  } finally {
+    refreshReviews.disabled = false;
+  }
+}
+
+async function removeReview(id, item, button) {
+  if (refreshReviews.disabled || adminPanel.hidden) return;
+  if (!confirm('Queres remover esta avaliação? Esta ação não pode ser desfeita.')) return;
+  const sessionToken = token;
+  button.disabled = true;
+  refreshReviews.disabled = true;
+  try {
+    await request(`/reviews/${encodeURIComponent(id)}`, { method: 'DELETE', authenticated: true });
+    if (token !== sessionToken || adminPanel.hidden) return;
+    item.remove();
+    moderationMessage.textContent = 'Avaliação removida.';
+  } catch (error) {
+    if (token === sessionToken && !adminPanel.hidden) handleAdminError(error, moderationMessage);
+  } finally {
+    button.disabled = false;
+    refreshReviews.disabled = false;
+  }
+}
+
+moderation.addEventListener('toggle', () => {
+  if (moderation.open) loadReviews();
+});
+refreshReviews.addEventListener('click', loadReviews);
 
 async function loadCategories() {
   const notice = document.querySelector('#categories-message');
