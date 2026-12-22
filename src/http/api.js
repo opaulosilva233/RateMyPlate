@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { isDatabaseReady } from '../database.js';
+import { Category } from '../models/category.js';
+import { createAuthRouter } from './auth-routes.js';
+import { createUsersRouter } from './users-routes.js';
+import { HttpError } from './errors.js';
 
-export function createApiRouter() {
+export function createApiRouter(jwtSecret) {
   const api = Router();
 
   api.get('/health', (_request, response) => {
@@ -11,6 +15,17 @@ export function createApiRouter() {
       database: ready ? 'connected' : 'disconnected',
     });
   });
+
+  api.get('/categories', async (_request, response) => {
+    if (!isDatabaseReady()) {
+      throw new HttpError(503, 'DATABASE_UNAVAILABLE', 'A base de dados está indisponível.');
+    }
+    response.json(await Category.find().sort({ name: 1 }));
+  });
+  if (jwtSecret) {
+    api.use('/auth', createAuthRouter(jwtSecret));
+    api.use('/users', createUsersRouter(jwtSecret));
+  }
 
   return api;
 }
