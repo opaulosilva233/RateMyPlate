@@ -224,7 +224,9 @@ test('integração da fundação com MongoDB', { skip: !testUri && 'Define TEST_
 
     const listed = await fetch(url, { headers });
     assert.equal(listed.status, 200);
-    assert.deepEqual((await listed.json()).map((item) => item._id), [entry._id]);
+    assert.deepEqual((await listed.json()).map(({ _id, restaurantId, restaurantName }) => ({
+      _id, restaurantId, restaurantName,
+    })), [{ _id: entry._id, restaurantId: restaurant.id, restaurantName: restaurant.name }]);
 
     const adminHeaders = { ...headers, Authorization: `Bearer ${createAccessToken(admin.id, secret)}` };
     const otherList = await fetch(new URL(`users/${member.id}/wishlist`, url), { headers: adminHeaders });

@@ -1,3 +1,5 @@
+import { setupWishlist, wishlistLabel } from './wishlist.js';
+
 const loginForm = document.querySelector('#login');
 const registerForm = document.querySelector('#register');
 const guest = document.querySelector('#guest');
@@ -13,12 +15,16 @@ const memberHistory = document.querySelector('#member-history');
 const historyStatus = document.querySelector('#history-status');
 const memberVisits = document.querySelector('#member-visits');
 const memberRestaurants = document.querySelector('#member-restaurants');
+const memberWishlist = document.querySelector('#member-wishlist');
+const memberWishlistStatus = document.querySelector('#member-wishlist-status');
+const memberWishlistEntries = document.querySelector('#member-wishlist-entries');
 const visitDateFormat = new Intl.DateTimeFormat('pt-PT', { dateStyle: 'medium' });
 const deactivateButton = document.querySelector('#deactivate');
 const tokenKey = 'ratemyplate.token';
 let token = sessionStorage.getItem(tokenKey);
 let currentUser;
 let categories = [];
+const resetWishlist = setupWishlist(request, () => token);
 
 async function request(path, { method = 'GET', body, authenticated = false } = {}) {
   const headers = {};
@@ -47,6 +53,9 @@ function showGuest() {
   memberSelect.replaceChildren();
   memberProfile.textContent = '';
   memberHistory.hidden = true;
+  memberWishlist.hidden = true;
+  memberWishlistEntries.replaceChildren();
+  resetWishlist();
 }
 
 async function showAccount() {
@@ -175,6 +184,7 @@ async function showMember() {
   const id = memberSelect.value;
   memberProfile.textContent = '';
   memberHistory.hidden = true;
+  memberWishlist.hidden = true;
   if (!id) return;
   try {
     const user = await request(`/users/${id}`, { authenticated: true });
@@ -187,9 +197,24 @@ async function showMember() {
       favorite && `Cozinha favorita: ${favorite.name}`,
       leastFavorite && `Cozinha menos favorita: ${leastFavorite.name}`,
     ].filter(Boolean).join('\n');
-    await showMemberHistory(id);
+    await Promise.all([showMemberHistory(id), showMemberWishlist(id)]);
   } catch (error) {
     if (memberSelect.value === id) memberProfile.textContent = error.message;
+  }
+}
+
+async function showMemberWishlist(id) {
+  memberWishlistEntries.replaceChildren();
+  memberWishlistStatus.textContent = 'A carregar a wishlist…';
+  memberWishlist.hidden = false;
+  const session = token;
+  try {
+    const wishlist = await request(`/users/${id}/wishlist`, { authenticated: true });
+    if (token !== session || memberSelect.value !== id) return;
+    showList(memberWishlistEntries, wishlist.map(wishlistLabel), 'Sem restaurantes na wishlist.');
+    memberWishlistStatus.textContent = '';
+  } catch (error) {
+    if (token === session && memberSelect.value === id) memberWishlistStatus.textContent = error.message;
   }
 }
 

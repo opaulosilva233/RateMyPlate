@@ -3,8 +3,21 @@ import { Wishlist } from '../models/lists.js';
 import { User } from '../models/user.js';
 import { HttpError } from './errors.js';
 
-function findWishlist(userId) {
-  return Wishlist.find({ userId }).sort({ createdAt: -1, _id: -1 });
+async function findWishlist(userId) {
+  const entries = await Wishlist.find({ userId })
+    .sort({ createdAt: -1, _id: -1 })
+    .populate({
+      path: 'restaurantId',
+      select: 'name',
+      transform: (restaurant, id) => restaurant ?? { _id: id },
+    })
+    .lean();
+
+  return entries.map(({ restaurantId, ...entry }) => ({
+    ...entry,
+    restaurantId: restaurantId?._id ?? null,
+    restaurantName: restaurantId?.name ?? null,
+  }));
 }
 
 export async function listWishlist(request, response) {

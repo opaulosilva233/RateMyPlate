@@ -37,10 +37,40 @@
             <button>Alterar palavra-passe</button>
           </form>
         </details>
+        <details id="wishlist">
+          <summary>A minha wishlist</summary>
+          <form id="wishlist-add">
+            <label>Restaurante <select name="restaurantId" required></select></label>
+            <button disabled>Guardar na wishlist</button>
+          </form>
+          <p id="wishlist-catalog-status" role="status"></p>
+          <p id="wishlist-status" role="status"></p>
+          <div id="wishlist-entries"></div>
+        </details>
+        <template id="wishlist-entry">
+          <form>
+            <h3></h3>
+            <label>Prioridade
+              <select name="priority">
+                <option value="low">Baixa</option>
+                <option value="medium">Média</option>
+                <option value="high">Alta</option>
+              </select>
+            </label>
+            <label>Notas <textarea name="notes" rows="2"></textarea></label>
+            <button>Guardar alterações</button>
+            <button type="button" class="wishlist-remove">Remover</button>
+          </form>
+        </template>
         <details id="members">
           <summary>Membros</summary>
           <label>Consultar perfil <select id="member"></select></label>
           <p id="member-profile"></p>
+          <section id="member-wishlist" hidden>
+            <h3>Wishlist</h3>
+            <p id="member-wishlist-status" role="status"></p>
+            <ul id="member-wishlist-entries"></ul>
+          </section>
           <div id="member-history" hidden>
             <p id="history-status" role="status"></p>
             <h3>Visitas e avaliações</h3>
