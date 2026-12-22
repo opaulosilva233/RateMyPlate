@@ -37,6 +37,25 @@
             <button>Alterar palavra-passe</button>
           </form>
         </details>
+        <details id="admin" hidden>
+          <summary>Administração</summary>
+          <button id="refresh-accounts" type="button">Atualizar lista</button>
+          <p id="admin-message" role="status"></p>
+          <div class="table-scroll">
+            <table id="admin-accounts">
+              <caption>Contas de utilizador</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Conta</th>
+                  <th scope="col">Papel</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Ações</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
         <details id="members">
           <summary>Membros</summary>
           <label>Consultar perfil <select id="member"></select></label>

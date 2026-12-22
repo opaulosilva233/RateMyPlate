@@ -72,6 +72,31 @@ input, select, textarea, button {
   white-space: pre-line;
 }
 
+.table-scroll {
+  overflow-x: auto;
+}
+
+#admin-accounts {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+#admin-accounts caption {
+  text-align: left;
+  font-weight: bold;
+}
+
+#admin-accounts th, #admin-accounts td {
+  padding: 0.5rem;
+  border-bottom: 1px solid #ded5c5;
+  text-align: left;
+}
+
+#admin-accounts button {
+  display: block;
+  margin: 0.25rem 0;
+}
+
 button {
   justify-self: start;
   background: #244f3a;

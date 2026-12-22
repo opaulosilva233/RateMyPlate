@@ -6,6 +6,10 @@ const message = document.querySelector('#auth-message');
 const logoutButton = document.querySelector('#logout');
 const profileForm = document.querySelector('#profile');
 const passwordForm = document.querySelector('#password');
+const adminPanel = document.querySelector('#admin');
+const adminMessage = document.querySelector('#admin-message');
+const adminTable = document.querySelector('#admin-accounts tbody');
+const refreshAccounts = document.querySelector('#refresh-accounts');
 const members = document.querySelector('#members');
 const memberSelect = document.querySelector('#member');
 const memberProfile = document.querySelector('#member-profile');
@@ -47,6 +51,7 @@ function showGuest() {
   memberSelect.replaceChildren();
   memberProfile.textContent = '';
   memberHistory.hidden = true;
+  hideAdminPanel();
 }
 
 async function showAccount() {
@@ -57,6 +62,8 @@ async function showAccount() {
 
 function setProfile(user) {
   currentUser = user;
+  if (user.role === 'admin') adminPanel.hidden = false;
+  else hideAdminPanel();
   document.querySelector('#account-name').textContent = user.name;
   profileForm.elements.name.value = user.name;
   profileForm.elements.username.value = user.username;
@@ -64,6 +71,96 @@ function setProfile(user) {
   profileForm.elements.favoriteCuisine.value = user.preferences.favoriteCuisine;
   profileForm.elements.leastFavoriteCuisine.value = user.preferences.leastFavoriteCuisine;
 }
+
+function hideAdminPanel() {
+  adminPanel.hidden = true;
+  adminPanel.open = false;
+  adminTable.replaceChildren();
+  adminMessage.textContent = '';
+}
+
+function handleAdminError(error) {
+  if (error.status === 401) {
+    showGuest();
+    message.textContent = 'Sessão inválida ou expirada. Entra novamente.';
+  } else if (error.status === 403) {
+    currentUser.role = 'user';
+    hideAdminPanel();
+    message.textContent = error.message;
+  } else {
+    adminMessage.textContent = error.message;
+  }
+}
+
+async function loadAccounts(successMessage = '') {
+  if (adminPanel.hidden || refreshAccounts.disabled) return;
+  const sessionToken = token;
+  refreshAccounts.disabled = true;
+  adminTable.replaceChildren();
+  adminMessage.textContent = 'A carregar contas…';
+  try {
+    const accounts = await request('/admin/users', { authenticated: true });
+    if (token !== sessionToken || adminPanel.hidden) return;
+    for (const user of accounts) {
+      const row = adminTable.insertRow();
+      row.insertCell().textContent = `${user.name} (@${user.username})`;
+      row.insertCell().textContent = user.role === 'admin' ? 'Administrador' : 'Membro';
+      row.insertCell().textContent = user.active ? 'Ativa' : 'Inativa';
+      const actions = row.insertCell();
+      const statusAction = user.active ? 'Desativar' : 'Ativar';
+      const roleAction = user.role === 'admin' ? 'Tornar membro' : 'Tornar admin';
+      for (const [label, endpoint, body] of [
+        [statusAction, 'status', { active: !user.active }],
+        [roleAction, 'role', { role: user.role === 'admin' ? 'user' : 'admin' }],
+      ]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.setAttribute('aria-label', `${label}: @${user.username}`);
+        button.addEventListener('click', () => changeAccount(user, label, endpoint, body));
+        actions.append(button);
+      }
+    }
+    adminMessage.textContent = accounts.length ? successMessage : 'Não há contas para mostrar.';
+  } catch (error) {
+    if (token === sessionToken) handleAdminError(error);
+  } finally {
+    refreshAccounts.disabled = false;
+  }
+}
+
+async function changeAccount(user, label, endpoint, body) {
+  if (!confirm(`${label}: @${user.username}?`)) return;
+  const sessionToken = token;
+  const controls = adminPanel.querySelectorAll('button');
+  for (const button of controls) button.disabled = true;
+  adminMessage.textContent = 'A guardar alteração…';
+  try {
+    const updated = await request(`/admin/users/${user._id}/${endpoint}`, {
+      method: 'PATCH', authenticated: true, body,
+    });
+    if (token !== sessionToken) return;
+    if (updated._id === currentUser._id && !updated.active) {
+      showGuest();
+      message.textContent = 'A tua conta foi desativada.';
+    } else if (updated._id === currentUser._id && updated.role !== 'admin') {
+      setProfile(updated);
+      message.textContent = 'A tua conta passou a membro.';
+    } else {
+      refreshAccounts.disabled = false;
+      await loadAccounts('Conta atualizada.');
+    }
+  } catch (error) {
+    if (token === sessionToken) handleAdminError(error);
+  } finally {
+    for (const button of controls) button.disabled = false;
+  }
+}
+
+adminPanel.addEventListener('toggle', () => {
+  if (adminPanel.open) loadAccounts();
+});
+refreshAccounts.addEventListener('click', () => loadAccounts());
 
 async function loadCategories() {
   const notice = document.querySelector('#categories-message');
