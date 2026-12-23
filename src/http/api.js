@@ -4,6 +4,7 @@ import { Category } from '../models/category.js';
 import { createAdminRouter } from './admin-routes.js';
 import { createAuthRouter } from './auth-routes.js';
 import { createUsersRouter } from './users-routes.js';
+import { createReviewsRouter } from './reviews-routes.js';
 import { HttpError } from './errors.js';
 
 export function createApiRouter(jwtSecret) {
@@ -27,6 +28,7 @@ export function createApiRouter(jwtSecret) {
     api.use('/auth', createAuthRouter(jwtSecret));
     api.use('/users', createUsersRouter(jwtSecret));
     api.use('/admin', createAdminRouter(jwtSecret));
+    api.use('/reviews', createReviewsRouter(jwtSecret));
   }
 
   return api;
