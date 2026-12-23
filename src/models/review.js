@@ -21,7 +21,11 @@ const schema = new Schema({
   pricePerPerson: {
     type: Schema.Types.Decimal128,
     validate: {
-      validator: (value) => value == null || /^(?:\d|-(?:0+(?:\.0*)?)(?:E[+-]?\d+)?$)/.test(value.toString()),
+      validator: (value) => {
+        if (value == null) return true;
+        const price = Number(value.toString());
+        return Number.isFinite(price) && price >= 0;
+      },
       message: 'Indica um preço finito e não negativo.',
     },
   },

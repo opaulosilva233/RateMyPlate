@@ -3,6 +3,7 @@ import { isDatabaseReady } from '../database.js';
 import { Category } from '../models/category.js';
 import { createAuthRouter } from './auth-routes.js';
 import { createUsersRouter } from './users-routes.js';
+import { createReviewsRouter } from './reviews-routes.js';
 import { HttpError } from './errors.js';
 
 export function createApiRouter(jwtSecret) {
@@ -25,6 +26,7 @@ export function createApiRouter(jwtSecret) {
   if (jwtSecret) {
     api.use('/auth', createAuthRouter(jwtSecret));
     api.use('/users', createUsersRouter(jwtSecret));
+    api.use('/reviews', createReviewsRouter(jwtSecret));
   }
 
   return api;
