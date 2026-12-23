@@ -1,6 +1,30 @@
 ﻿<section id="catalog" hidden aria-labelledby="page-title">
-        <div class="hero"><h1 id="page-title">Avaliações</h1><span class="plate" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#star"></use></svg></span></div>
-        <p id="catalog-status" role="status"></p>
-        <div id="catalog-results"></div>
-        <div id="catalog-pages"></div>
-      </section>
+  <div class="hero"><h1 id="page-title">Avaliações</h1><span class="plate" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#star"></use></svg></span></div>
+  <div class="review-filters" aria-label="Filtrar avaliações">
+    <a href="/avaliacoes">Todas</a>
+    <a href="/avaliacoes?minhas=1">As minhas</a>
+  </div>
+  <p id="review-feedback" role="status"></p>
+  <p id="catalog-status" role="status"></p>
+  <div id="catalog-results"></div>
+  <div id="catalog-pages"></div>
+</section>
+<dialog id="review-editor" aria-labelledby="review-editor-title">
+  <h2 id="review-editor-title">Editar avaliação</h2>
+  <p id="review-restaurant"></p>
+  <form>
+    <label>Data e hora da visita <input name="visitDate" type="datetime-local" required></label>
+    <fieldset><legend>Notas</legend><div id="review-ratings" class="form-pair"></div></fieldset>
+    <div class="form-pair">
+      <label>Refeição <input name="mealType" placeholder="Ex.: Almoço"></label>
+      <label>Preço por pessoa (€) <input name="pricePerPerson" type="number" min="0" step="0.01"></label>
+    </div>
+    <label>Pratos <input name="dishes" placeholder="Separa os pratos por vírgulas"></label>
+    <label>Comentário <textarea name="comment" rows="3"></textarea></label>
+    <p role="status"></p>
+    <div class="review-actions">
+      <button type="submit">Guardar avaliação</button>
+      <button type="button" class="secondary-button" id="review-cancel">Cancelar</button>
+    </div>
+  </form>
+</dialog>

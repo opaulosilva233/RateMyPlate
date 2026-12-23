@@ -1,4 +1,4 @@
-﻿<section id="account" hidden aria-labelledby="account-name">
+<section id="account" hidden aria-labelledby="account-name">
   <header class="profile-header">
     <span class="profile-avatar" id="account-initials" aria-hidden="true"></span>
     <div>
@@ -29,12 +29,26 @@
       <section class="panel" aria-labelledby="password-title">
         <h2 id="password-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#lock-keyhole"></use></svg> Alterar palavra-passe</h2>
         <form id="password">
-          <label>Palavra-passe atual <input name="currentPassword" type="password" autocomplete="current-password" required></label>
-          <label>Nova palavra-passe
-            <input name="newPassword" type="password" autocomplete="new-password" minlength="12" aria-describedby="new-password-hint" required>
+          <div class="password-field">
+            <label for="profile-currentPassword">Palavra-passe atual</label>
+            <div class="password-control">
+              <input id="profile-currentPassword" name="currentPassword" type="password" autocomplete="current-password" required>
+              <button class="password-toggle" type="button" aria-controls="profile-currentPassword" aria-label="Mostrar palavra-passe atual" hidden>
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#eye"></use></svg>
+              </button>
+            </div>
+          </div>
+          <div class="password-field">
+            <label for="profile-newPassword">Nova palavra-passe</label>
+            <div class="password-control">
+              <input id="profile-newPassword" name="newPassword" type="password" autocomplete="new-password" minlength="12" aria-describedby="new-password-hint" required>
+              <button class="password-toggle" type="button" aria-controls="profile-newPassword" aria-label="Mostrar nova palavra-passe" hidden>
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#eye"></use></svg>
+              </button>
+            </div>
             <span class="field-hint" id="new-password-hint">Pelo menos 12 caracteres.</span>
-          </label>
-          <div class="form-actions"><button>Atualizar palavra-passe</button></div>
+          </div>
+          <div class="form-actions"><button type="submit">Atualizar palavra-passe</button></div>
         </form>
       </section>
       <section class="panel danger-settings" aria-labelledby="deactivate-title">

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+﻿import { readFileSync } from 'node:fs';
 
 function readTemplate(name) {
   return readFileSync(new URL('./views/' + name + '.html', import.meta.url), 'utf8');
@@ -10,6 +10,7 @@ export function registerPages(app) {
     ['/entrar', 'login', 'Entrar'],
     ['/criar-conta', 'register', 'Criar conta'],
     ['/comunidade', 'community', 'Comunidade'],
+    ['/administracao', 'admin', 'Administração'],
     ['/perfil', 'profile', 'Perfil'],
     ['/restaurantes/:id', 'restaurant', 'Restaurante'],
     ['/avaliacoes', 'reviews', 'Avaliações'],

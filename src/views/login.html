@@ -11,7 +11,15 @@
             <h2 id="login-title">Entrar</h2>
             <form id="login">
               <label>Email <input name="email" type="email" autocomplete="username" required></label>
-              <label>Palavra-passe <input name="password" type="password" autocomplete="current-password" required></label>
+              <div class="password-field">
+                <label for="login-password">Palavra-passe</label>
+                <div class="password-control">
+                  <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+                  <button class="password-toggle" type="button" aria-controls="login-password" aria-label="Mostrar palavra-passe" hidden>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#eye"></use></svg>
+                  </button>
+                </div>
+              </div>
               <button type="submit"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#log-in"></use></svg> Entrar</button>
             </form>
             <p class="auth-switch">Ainda não tens conta? <a href="/criar-conta">Criar conta</a></p>

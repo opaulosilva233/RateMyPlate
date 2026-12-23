@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="pt-PT">
   <head>
     <meta charset="utf-8">
@@ -22,7 +22,10 @@
           <a href="/comunidade"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#users"></use></svg> Comunidade</a>
           <a href="/perfil"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#user-round"></use></svg> Perfil</a>
         </nav>
-        <button id="logout" type="button" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#log-out"></use></svg> Sair</button>
+        <div class="header-actions">
+          <a id="admin-link" href="/administracao" aria-label="Administra&ccedil;&atilde;o" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#lock-keyhole"></use></svg><span>Administra&ccedil;&atilde;o</span></a>
+          <button id="logout" type="button" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#log-out"></use></svg> Sair</button>
+        </div>
       </div>
     </header>
     <main class="shell">

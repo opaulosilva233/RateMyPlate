@@ -1,4 +1,18 @@
-﻿const loginForm = document.querySelector('#login');
+for (const toggle of document.querySelectorAll('.password-toggle')) {
+  const field = document.getElementById(toggle.getAttribute('aria-controls'));
+  const icon = toggle.querySelector('use');
+  const label = toggle.getAttribute('aria-label').slice('Mostrar '.length);
+  function setVisible(visible) {
+    field.type = visible ? 'text' : 'password';
+    toggle.setAttribute('aria-label', (visible ? 'Ocultar ' : 'Mostrar ') + label);
+    icon.setAttribute('href', visible ? '/icons.svg#eye-off' : '/icons.svg#eye');
+  }
+  toggle.hidden = false;
+  toggle.addEventListener('click', () => setVisible(field.type === 'password'));
+  field.form.addEventListener('reset', () => setVisible(false));
+}
+
+const loginForm = document.querySelector('#login');
 const registerForm = document.querySelector('#register');
 const account = document.querySelector('#account');
 const message = document.querySelector('#auth-message');
@@ -37,7 +51,7 @@ export async function request(path, { method = 'GET', body, authenticated = fals
 
 const authPage = Boolean(loginForm || registerForm);
 const next = new URLSearchParams(location.search).get('next');
-const target = next && /^\/(?:$|\?|comunidade(?:\?|$)|perfil(?:\?|$)|avaliacoes(?:\?|$)|guardados(?:\?|$)|restaurantes\/[^/]+$)/.test(next)
+const target = next && /^\/(?:$|\?|comunidade(?:\?|$)|administracao(?:\?|$)|perfil(?:\?|$)|avaliacoes(?:\?|$)|guardados(?:\?|$)|restaurantes\/[^/]+$)/.test(next)
   ? next : '/';
 
 function goToLogin(preserveTarget = false) {
@@ -54,7 +68,7 @@ async function showAccount() {
   }
   document.querySelector('#navigation').hidden = false;
   if (logoutButton) logoutButton.hidden = false;
-  document.dispatchEvent(new Event('ratemyplate:session'));
+  document.dispatchEvent(new CustomEvent('ratemyplate:session', { detail: user }));
   if (members) {
     members.hidden = false;
     await loadCommunity(user._id);
@@ -78,7 +92,7 @@ async function loadCategories() {
   const notice = document.querySelector('#categories-message');
   try {
     categories = await request('/categories');
-    if (categories.length < 2) {
+    if (registerForm && categories.length < 2) {
       notice.textContent = 'São necessárias pelo menos duas cozinhas para criar conta.';
       return;
     }
@@ -87,12 +101,12 @@ async function loadCategories() {
       for (const category of categories) select.add(new Option(category.name, category._id));
     }
     if (registerForm && categories.length >= 2) {
-      registerForm.querySelector('button').disabled = false;
+      registerForm.querySelector('[type=submit]').disabled = false;
       notice.textContent = '';
     }
     if (currentUser) setProfile(currentUser);
   } catch {
-    notice.textContent = 'Não foi possível carregar as cozinhas. Recarrega a página para tentar novamente.';
+    (notice ?? message).textContent = 'Não foi possível carregar as cozinhas. Recarrega a página para tentar novamente.';
   }
 }
 
@@ -103,7 +117,7 @@ registerForm?.addEventListener('submit', async (event) => {
     message.textContent = 'Escolhe duas cozinhas diferentes.';
     return;
   }
-  const button = registerForm.querySelector('button');
+  const button = registerForm.querySelector('[type=submit]');
   button.disabled = true;
   try {
     await request('/auth/register', {
@@ -145,7 +159,7 @@ profileForm?.addEventListener('submit', async (event) => {
 
 passwordForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const button = passwordForm.querySelector('button');
+  const button = passwordForm.querySelector('[type=submit]');
   button.disabled = true;
   try {
     await request(`/users/${currentUser._id}/password`, {
@@ -262,7 +276,7 @@ deactivateButton?.addEventListener('click', async () => {
 
 loginForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const button = loginForm.querySelector('button');
+  const button = loginForm.querySelector('[type=submit]');
   button.disabled = true;
   try {
     const session = await request('/auth/login', {
