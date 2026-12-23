@@ -229,6 +229,45 @@ test('integração da fundação com MongoDB', { skip: !testUri && 'Define TEST_
     assert.deepEqual((await restaurantsResponse.json()).map((entry) => entry._id), [restaurant.id]);
   });
 
+  await t.test('admin gere contas sem perder o último administrador ativo', async (context) => {
+    const secret = 'a'.repeat(32);
+    const server = createApp({ jwtSecret: secret }).listen(0, '127.0.0.1');
+    context.after(() => new Promise((resolve) => server.close(resolve)));
+    await once(server, 'listening');
+    const base = `http://127.0.0.1:${server.address().port}/api/v1`;
+    const member = await User.findOne({ role: 'user', active: true }).orFail();
+    const request = (path, actor, method = 'GET', body) => fetch(`${base}${path}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(actor && { Authorization: `Bearer ${createAccessToken(actor._id, secret)}` }),
+      },
+      body: JSON.stringify(body),
+    });
+    const list = '/admin/users';
+    const memberPath = `${list}/${member.id}`;
+    assert.equal((await request(list)).status, 401);
+    assert.equal((await request(list, member)).status, 403);
+    assert.equal((await request(`${memberPath}/status`, admin, 'PATCH', { active: 'false' })).status, 422);
+    assert.equal((await request(`${memberPath}/status`, admin, 'PATCH', { active: false })).status, 200);
+    const accounts = await (await request(list, admin)).json();
+    assert.equal(accounts.find((account) => account._id === member.id).active, false);
+    assert.ok(accounts.every((account) => !Object.hasOwn(account, 'passwordHash')));
+    assert.equal((await request(`${memberPath}/status`, admin, 'PATCH', { active: true })).status, 200);
+    assert.equal((await request(`${list}/${admin.id}/role`, admin, 'PATCH', { role: 'user' })).status, 409);
+
+    assert.equal((await request(`${memberPath}/role`, admin, 'PATCH', { role: 'admin' })).status, 200);
+    const concurrent = await Promise.all([
+      request(`/users/${admin.id}`, admin, 'DELETE'),
+      request(`${memberPath}/role`, member, 'PATCH', { role: 'user' }),
+    ]);
+    assert.deepEqual(concurrent.map((response) => response.status).sort(),
+      concurrent[0].status === 204 ? [204, 409] : [200, 409]);
+    assert.equal(await User.countDocuments({ active: true, role: 'admin' }), 1);
+    await User.updateOne({ _id: admin.id }, { active: true });
+    await User.updateOne({ _id: member.id }, { role: 'user' });
+  });
+
   await t.test('API ligada e permissões refletem alterações da conta', async (context) => {
     const secret = 's'.repeat(32);
     const token = createAccessToken(admin._id, secret);
